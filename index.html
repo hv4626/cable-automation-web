@@ -349,7 +349,7 @@
 
   <section class="panel" id="saveStage" hidden>
     <h2>Save to the sheet</h2>
-    <p class="hint">Writes one row to the Google Sheet: roof placement plus DC, AC, Earthing, LA, and Conduit. No zip, JSON, or photo. The phone browser must be signed into Google. A tab opens and should say Saved.</p>
+    <p class="hint">Writes one row to the Cable output tab: roof placement plus DC, AC, Earthing, LA, and Conduit. No zip, JSON, or photo. Stay signed into Google. A tab opens and should say Saved to Cable output.</p>
     <div class="saveRow">
       <button type="button" class="btn solid" id="saveBtn">Save to sheet</button>
       <button type="button" class="btn" id="nextBtn">Next roof</button>
@@ -1857,11 +1857,29 @@ function sheetRow(result){
     'Comments from Cx': result.answers ? (result.answers.commentsFromCx || '') : ''
   };
 }
+function compactRow(row){
+  const out={};
+  Object.keys(row||{}).forEach(k=>{
+    const v=row[k];
+    if(v!=='' && v!=null) out[k]=v;
+  });
+  return out;
+}
 function postRowToSheet(row){
-  const payload = encodeURIComponent(JSON.stringify({ token: SHEET_TOKEN, row: row || null }));
-  const url = SHEET_URL + '#' + payload;
-  const w = window.open(url, 'caSheet');
-  if(!w) throw new Error('Allow pop-ups for this page so the Google tab can open.');
+  const payload = JSON.stringify({ token: SHEET_TOKEN, row: compactRow(row) });
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = SHEET_URL;
+  form.target = '_blank';
+  form.acceptCharset = 'UTF-8';
+  const input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = 'payload';
+  input.value = payload;
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
+  form.remove();
 }
 function saveResults(){
   const miss=missingBits();
