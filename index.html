@@ -349,9 +349,10 @@
 
   <section class="panel" id="saveStage" hidden>
     <h2>Save to the sheet</h2>
-    <p class="hint">Writes one row to the Google Sheet: roof placement plus DC, AC, Earthing, LA, and Conduit. No zip, JSON, or photo.</p>
+    <p class="hint">Writes one row to the Google Sheet: roof placement plus DC, AC, Earthing, LA, and Conduit. No zip, JSON, or photo. The phone browser must be signed into Google. A tab opens and should say Saved.</p>
     <div class="saveRow">
       <button type="button" class="btn solid" id="saveBtn">Save to sheet</button>
+      <button type="button" class="btn" id="nextBtn">Next roof</button>
     </div>
     <p class="needList" id="saveNeed" hidden></p>
     <div class="status" id="saveStatus" hidden></div>
@@ -1775,7 +1776,7 @@ async function download(name, blob){
 }
 function saveStatus(t, warn){ const el=$('saveStatus'); el.hidden=false; el.textContent=t; el.classList.toggle('warn',!!warn); }
 
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbz6kw0j_XeyJduq8UTxheIcpNAboySVudEjJKl9zO5SMCujEwr5H2hmMY9zeqn40iUuPg/exec';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwuWr5V4U9AtDBZAdHdUGFKMu44v48wqsd9PavCAhHUUGl170KsAWH7iD3T_EJ7x7Dm/exec';
 const SHEET_TOKEN = 'cable-auto-6b1d4e28';
 
 function layerM(result, key){
@@ -1856,31 +1857,13 @@ function sheetRow(result){
     'Comments from Cx': result.answers ? (result.answers.commentsFromCx || '') : ''
   };
 }
-function parseSheetReply(text){
-  if(!text || String(text).indexOf('ERROR')===0){
-    throw new Error(text ? String(text).replace(/^ERROR:\s*/, '') : 'The sheet write did not finish.');
-  }
-  let data=null;
-  try { data=JSON.parse(text); }
-  catch(e){
-    if(/Sign in|ServiceLogin|accounts\.google/i.test(text)){
-      throw new Error('The sheet asked for a Google sign-in. Deploy the web app as Execute as Me, Who has access Anyone.');
-    }
-    throw new Error('The sheet did not accept the row.');
-  }
-  if(!data || !data.ok) throw new Error((data && data.error) || 'The sheet refused the row.');
-  return data;
+function postRowToSheet(row){
+  const payload = encodeURIComponent(JSON.stringify({ token: SHEET_TOKEN, row: row || null }));
+  const url = SHEET_URL + '#' + payload;
+  const w = window.open(url, 'caSheet');
+  if(!w) throw new Error('Allow pop-ups for this page so the Google tab can open.');
 }
-async function postRowToSheet(row){
-  const res = await fetch(SHEET_URL, {
-    method: 'POST',
-    redirect: 'follow',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ token: SHEET_TOKEN, row: row || null })
-  });
-  return parseSheetReply(await res.text());
-}
-async function saveResults(){
+function saveResults(){
   const miss=missingBits();
   $('siteId').classList.toggle('need', !$('siteId').value.trim());
   $('inverterPos').classList.toggle('need', !inverterPosition());
@@ -1899,29 +1882,19 @@ async function saveResults(){
     return;
   }
   if(!frame()){ saveStatus('Trace and close the roof outline first.', true); return; }
-  const btn=$('saveBtn'); btn.classList.add('busy');
-  $('waitCover').hidden=false;
-  saveStatus('Writing the cable lengths to the sheet…');
   const result = buildResult(new Date(), null, null);
-  const row = sheetRow(result);
-  const job = result.siteId;
-  const o = result.cables && result.cables.totalsM;
-  const t = v => (v==null || !isFinite(v)) ? '—' : Math.round(v)+' m';
-  const lengths = o
-    ? `DC ${t(o.DC)}, AC ${t(o.AC)}, Earthing ${t(o.Earthing)}, LA ${t(o.LA)}, Conduit ${t(o.Conduit)}.`
-    : 'Cable lengths were not ready.';
   try {
-    await postRowToSheet(row);
-    $('waitCover').hidden=true;
-    btn.classList.remove('busy');
-    startFresh('Saved '+job+' to the sheet. '+lengths+' Ready for the next roof.');
+    postRowToSheet(sheetRow(result));
+    saveStatus('A Google tab opened. Sign in if it asks. When it says Saved, the row is in the sheet. Then tap Next roof.');
   } catch(err){
-    $('waitCover').hidden=true;
-    btn.classList.remove('busy');
-    saveStatus(err && err.message ? err.message : 'The sheet write did not finish.', true);
+    saveStatus(err && err.message ? err.message : 'The sheet tab could not open.', true);
   }
 }
 $('saveBtn').addEventListener('click', saveResults);
+$('nextBtn').addEventListener('click', ()=>{
+  const job=$('siteId').value.trim() || 'this roof';
+  startFresh('Cleared '+job+'. Ready for the next roof.');
+});
 $('siteId').addEventListener('input', ()=>{ $('siteId').classList.remove('need'); refreshSaveGate(); });
 $('inverterPos').addEventListener('change', ()=>{ $('inverterPos').classList.remove('need'); refreshMeterPrompt(); refreshSaveGate(); });
 $('meterRunInput').addEventListener('input', ()=>{ $('meterRunInput').classList.remove('need'); refreshSaveGate(); });
