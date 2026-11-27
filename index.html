@@ -335,7 +335,7 @@
 
   <section class="panel" id="cableOut" hidden>
     <h2>Cable output</h2>
-    <p class="hint">Perimeter (Short). These lengths use the roof width and depth, the cells, the cable drop, and the earth-pit distance.</p>
+    <p class="hint">Perimeter (Short). These lengths use the roof width and depth, the cells, the cable drop, and the earth-pit distance. Save writes them to the Google Sheet.</p>
     <div class="outGrid">
       <div><span>DC</span><b id="outDC">—</b></div>
       <div><span>AC</span><b id="outAC">—</b></div>
@@ -348,10 +348,10 @@
   </section>
 
   <section class="panel" id="saveStage" hidden>
-    <h2>Done</h2>
-    <p class="hint">Cable lengths stay on this page. Nothing is sent to Drive, and no zip, JSON, or photo is saved.</p>
+    <h2>Save to the sheet</h2>
+    <p class="hint">Writes one row to the Google Sheet: roof placement plus DC, AC, Earthing, LA, and Conduit. No zip, JSON, or photo.</p>
     <div class="saveRow">
-      <button type="button" class="btn solid" id="saveBtn">Next roof</button>
+      <button type="button" class="btn solid" id="saveBtn">Save to sheet</button>
     </div>
     <p class="needList" id="saveNeed" hidden></p>
     <div class="status" id="saveStatus" hidden></div>
@@ -359,8 +359,8 @@
 </div>
 <div id="waitCover" class="waitCover" hidden>
   <div class="spinner" aria-hidden="true"></div>
-  <h2>Saving this roof</h2>
-  <p>Please wait. Do not close the app until this screen goes away.</p>
+  <h2>Writing to the sheet</h2>
+  <p>Please wait. Do not close the page until this screen goes away.</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1775,7 +1775,112 @@ async function download(name, blob){
 }
 function saveStatus(t, warn){ const el=$('saveStatus'); el.hidden=false; el.textContent=t; el.classList.toggle('warn',!!warn); }
 
-function saveResults(){
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbz6kw0j_XeyJduq8UTxheIcpNAboySVudEjJKl9zO5SMCujEwr5H2hmMY9zeqn40iUuPg/exec';
+const SHEET_TOKEN = 'cable-auto-6b1d4e28';
+
+function layerM(result, key){
+  const layer = result.cables && result.cables.layers && result.cables.layers[key];
+  return layer && layer.lengthM != null ? layer.lengthM : '';
+}
+function layerWay(result, key){
+  const layer = result.cables && result.cables.layers && result.cables.layers[key];
+  return layer && layer.way ? layer.way : '';
+}
+function sheetRow(result){
+  const byTag = tag => (result.equipment || []).find(e => e.tag === tag) || {};
+  const p1 = byTag('P1'), p2 = byTag('P2'), p3 = byTag('P3');
+  const inv = byTag('INV'), mtr = byTag('MTR'), pit = byTag('PIT');
+  const ex = result.exit || {};
+  const blank = v => v == null ? '' : v;
+  return {
+    'Saved at': result.savedAt,
+    'Job name': result.siteId,
+    'Floors': result.floors || '',
+    'Inverter position': result.inverterPosition || (result.answers ? result.answers.inverterPosition : '') || '',
+    'Inverter and meter': result.answers ? result.answers.inverterAndMeter : '',
+    'Earth pit distance m': result.answers ? result.answers.earthPitMetres : '',
+    'Cable route': result.answers ? result.answers.cableRoute : '',
+    'Meter outside': result.answers ? result.answers.meterOutside : '',
+    'Inverter to meter m': result.answers && result.answers.inverterToMeterM !== '' && result.answers.inverterToMeterM != null ? result.answers.inverterToMeterM : '',
+    'Exit to meter m': result.answers && result.answers.exitToMeterM !== '' && result.answers.exitToMeterM != null ? result.answers.exitToMeterM : '',
+    'Roof lat': result.roof.center ? result.roof.center.lat : '',
+    'Roof lng': result.roof.center ? result.roof.center.lng : '',
+    'Width m': result.roof.widthM,
+    'Depth m': result.roof.depthM,
+    'Area m2': result.roof.areaM2,
+    'Exit cell': ex.side || '',
+    'Exit lat': blank(ex.lat),
+    'Exit lng': blank(ex.lng),
+    'Panels 1 cell': p1.cell || '',
+    'Panels 1 square': p1.square || '',
+    'Panels 1 lat': blank(p1.lat),
+    'Panels 1 lng': blank(p1.lng),
+    'Panels 1 floor': p1.floor || '',
+    'Panels 2 cell': p2.cell || '',
+    'Panels 2 square': p2.square || '',
+    'Panels 2 lat': blank(p2.lat),
+    'Panels 2 lng': blank(p2.lng),
+    'Panels 2 floor': p2.floor || '',
+    'Panels 3 cell': p3.cell || '',
+    'Panels 3 square': p3.square || '',
+    'Panels 3 lat': blank(p3.lat),
+    'Panels 3 lng': blank(p3.lng),
+    'Panels 3 floor': p3.floor || '',
+    'Inverter cell': inv.cell || '',
+    'Inverter square': inv.square || '',
+    'Inverter lat': blank(inv.lat),
+    'Inverter lng': blank(inv.lng),
+    'Meter cell': mtr.cell || '',
+    'Meter square': mtr.square || '',
+    'Meter lat': blank(mtr.lat),
+    'Meter lng': blank(mtr.lng),
+    'Earth pit cell': pit.cell || '',
+    'Earth pit square': pit.square || '',
+    'Earth pit lat': blank(pit.lat),
+    'Earth pit lng': blank(pit.lng),
+    'Alpha': result.cables ? result.cables.alpha : '',
+    'L1 P-Ex m': layerM(result, 'L1'),
+    'L2 Ex-Inv m': layerM(result, 'L2'),
+    'L3 Inv-GC m': layerM(result, 'L3'),
+    'L4 Ex-GC m': layerM(result, 'L4'),
+    'DC m': result.cables && result.cables.totalsM ? result.cables.totalsM.DC : '',
+    'AC m': result.cables && result.cables.totalsM && result.cables.totalsM.AC != null ? result.cables.totalsM.AC : '',
+    'Earthing m': result.cables && result.cables.totalsM && result.cables.totalsM.Earthing != null ? result.cables.totalsM.Earthing : '',
+    'LA m': result.cables && result.cables.totalsM ? result.cables.totalsM.LA : '',
+    'Conduit m': result.cables && result.cables.totalsM && result.cables.totalsM.Conduit != null ? result.cables.totalsM.Conduit : '',
+    'L1 way': layerWay(result, 'L1'),
+    'L2 way': layerWay(result, 'L2'),
+    'L3 way': layerWay(result, 'L3'),
+    'L4 way': layerWay(result, 'L4'),
+    'L5 way': result.cables ? (result.cables.l5Way || layerWay(result, 'L5') || '') : '',
+    'Comments from Cx': result.answers ? (result.answers.commentsFromCx || '') : ''
+  };
+}
+function parseSheetReply(text){
+  if(!text || String(text).indexOf('ERROR')===0){
+    throw new Error(text ? String(text).replace(/^ERROR:\s*/, '') : 'The sheet write did not finish.');
+  }
+  let data=null;
+  try { data=JSON.parse(text); }
+  catch(e){
+    if(/Sign in|ServiceLogin|accounts\.google/i.test(text)){
+      throw new Error('The sheet asked for a Google sign-in. Deploy the web app as Execute as Me, Who has access Anyone.');
+    }
+    throw new Error('The sheet did not accept the row.');
+  }
+  if(!data || !data.ok) throw new Error((data && data.error) || 'The sheet refused the row.');
+  return data;
+}
+async function postRowToSheet(row){
+  const res = await fetch(SHEET_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ token: SHEET_TOKEN, row: row || null })
+  });
+  return parseSheetReply(await res.text());
+}
+async function saveResults(){
   const miss=missingBits();
   $('siteId').classList.toggle('need', !$('siteId').value.trim());
   $('inverterPos').classList.toggle('need', !inverterPosition());
@@ -1794,13 +1899,27 @@ function saveResults(){
     return;
   }
   if(!frame()){ saveStatus('Trace and close the roof outline first.', true); return; }
-  const job=$('siteId').value.trim();
-  const o=perimeterShort();
-  const t=v=>(v==null || !isFinite(v)) ? '—' : Math.round(v)+' m';
-  const lengths = o.ready
+  const btn=$('saveBtn'); btn.classList.add('busy');
+  $('waitCover').hidden=false;
+  saveStatus('Writing the cable lengths to the sheet…');
+  const result = buildResult(new Date(), null, null);
+  const row = sheetRow(result);
+  const job = result.siteId;
+  const o = result.cables && result.cables.totalsM;
+  const t = v => (v==null || !isFinite(v)) ? '—' : Math.round(v)+' m';
+  const lengths = o
     ? `DC ${t(o.DC)}, AC ${t(o.AC)}, Earthing ${t(o.Earthing)}, LA ${t(o.LA)}, Conduit ${t(o.Conduit)}.`
     : 'Cable lengths were not ready.';
-  startFresh('Done '+job+'. '+lengths+' Ready for the next roof.');
+  try {
+    await postRowToSheet(row);
+    $('waitCover').hidden=true;
+    btn.classList.remove('busy');
+    startFresh('Saved '+job+' to the sheet. '+lengths+' Ready for the next roof.');
+  } catch(err){
+    $('waitCover').hidden=true;
+    btn.classList.remove('busy');
+    saveStatus(err && err.message ? err.message : 'The sheet write did not finish.', true);
+  }
 }
 $('saveBtn').addEventListener('click', saveResults);
 $('siteId').addEventListener('input', ()=>{ $('siteId').classList.remove('need'); refreshSaveGate(); });
