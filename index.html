@@ -335,7 +335,7 @@
 
   <section class="panel" id="cableOut" hidden>
     <h2>Cable output</h2>
-    <p class="hint">Perimeter (Short). These lengths use the roof width and depth, the cells, the cable drop, and the earth-pit distance. On save they go to the Cable Automation Output sheet and Drive folder.</p>
+    <p class="hint">Perimeter (Short). These lengths use the roof width and depth, the cells, the cable drop, and the earth-pit distance. On save they go on the same Cable Automation sheet row as the roof.</p>
     <div class="outGrid">
       <div><span>DC</span><b id="outDC">—</b></div>
       <div><span>AC</span><b id="outAC">—</b></div>
@@ -349,7 +349,7 @@
 
   <section class="panel" id="saveStage" hidden>
     <h2>Save the result</h2>
-    <p class="hint">Saves a zip on this phone. The roof file goes to the Cable Automation folder and sheet. The cable lengths go to the Cable Automation Output folder and sheet.</p>
+    <p class="hint">Saves a zip on this phone. One row goes to the Cable Automation sheet: roof placement plus DC, AC, Earthing, LA, and Conduit.</p>
     <div class="field">
       <label for="cxComment">Comments from Cx <span class="opt">Optional</span></label>
       <textarea id="cxComment" rows="3" maxlength="2000" placeholder="Anything the customer mentioned" aria-label="Comments from Cx, optional"></textarea>
@@ -1981,7 +1981,7 @@ async function saveResults(){
   const stem = fileStem(now);
   const result = buildResult(now, shot, shot ? stem+'.jpg' : null);
   result.sheet = { name: 'Cable Automation', row: sheetRow(result) };
-  result.output = { folder: 'Cable Automation Output', sheet: 'Cable Automation Output' };
+  result.output = { folder: 'Cable Automation Output', sheet: 'Cable Automation' };
   const files = [{name: stem+'.json', data: new TextEncoder().encode(JSON.stringify(result, null, 2))}];
   if(shot) files.push({name: stem+'.jpg', data: dataUrlBytes(shot.dataUrl)});
   const zip = makeZip(files, now);
@@ -2003,7 +2003,7 @@ async function saveResults(){
   const where = center ? ` Roof location ${center.lat}, ${center.lng}.` : '';
   const place = savedPath ? ` Saved on this phone: ${savedPath}.` : ' Saved on this phone, in Downloads, Cable Automation.';
   let note = 'Saved '+job+'.'+where+place+' ';
-  if(uploaded && uploaded.ok && !uploaded.sheetError) note += 'The roof file is in the Cable Automation folder and sheet. The cable lengths are in the Cable Automation Output folder and sheet. ';
+  if(uploaded && uploaded.ok && !uploaded.sheetError) note += 'The roof zip, placement, and cable lengths are on the Cable Automation sheet. ';
   else if(uploaded && uploaded.ok) note += 'The roof file is in Drive. A sheet row could not be added. ';
   else if(uploaded && /not connected/i.test(uploaded.error || '')) note += 'Drive is not connected yet. ';
   else if(uploaded && isSignInError(uploaded.error)) note += 'Sign in with your SolarSquare Google account so it can reach Drive. ';
