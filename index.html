@@ -1,0 +1,2047 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c2a33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cable Automation">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Cable Automation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{
+    --ink:#1c2a33; --slate:#55646f; --faint:#8a97a1;
+    --line:#dfe5e9; --wash:#f3f6f8; --paper:#ffffff;
+    --panels:#d9831f; --inverter:#2f6fb0; --meter:#0f8a64; --pit:#7a5cc4; --exit:#1c2a33;
+    --warn:#a4481f;
+    --font:"Figtree",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--wash);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
+    padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+  .wrap{max-width:1100px;margin:0 auto;padding:28px 20px 56px}
+  @media(max-width:640px){.wrap{padding:16px 12px calc(28px + env(safe-area-inset-bottom,0px))}}
+
+  header{margin-bottom:22px}
+  h1{font-size:28px;line-height:1.15;font-weight:700;letter-spacing:-.015em;margin:0}
+  header h6{margin:4px 0 0;font-size:13px;font-weight:600;line-height:1.3;color:var(--slate)}
+  .lede{color:var(--slate);margin:6px 0 0;max-width:60ch}
+
+  .steps{display:flex;gap:6px;margin:18px 0 0;padding:0;list-style:none;flex-wrap:wrap}
+  .steps li{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--faint);padding:6px 12px 6px 6px;border-radius:999px}
+  .steps li b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid currentColor;font-size:12.5px}
+  .steps li.now{color:var(--ink);background:var(--paper);box-shadow:0 0 0 1px var(--line)}
+  .steps li.now b{background:var(--ink);border-color:var(--ink);color:#fff}
+  .steps li.done{color:var(--meter)}
+
+  .panel{background:var(--paper);border-radius:14px;box-shadow:0 0 0 1px var(--line);padding:18px}
+  .panel + .panel{margin-top:14px}
+  h2{font-size:17px;font-weight:600;margin:0 0 4px}
+  .hint{font-size:14px;color:var(--slate);margin:0 0 12px;max-width:72ch}
+
+  .find{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+  .find input{flex:1 1 240px;min-width:0;font:inherit;font-size:16px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--paper)}
+  .find .or{align-self:center;color:var(--faint);font-size:14px}
+
+  button{font:inherit;cursor:pointer}
+  .btn{appearance:none;border:1px solid var(--ink);background:var(--paper);color:var(--ink);font-size:15px;font-weight:600;padding:10px 16px;border-radius:10px;white-space:nowrap}
+  .btn:hover{background:var(--wash)}
+  .btn.solid{background:var(--ink);color:#fff}
+  .btn.solid:hover{background:#2d3f4b}
+  .btn.busy{opacity:.55;pointer-events:none}
+  .ask{margin:0 0 18px}
+  .ask p{margin:0 0 4px;font-weight:600}
+  .ask .hint{margin:0 0 10px}
+  .choices{display:flex;flex-wrap:wrap;gap:8px}
+  .choice{appearance:none;border:1px solid var(--ink);background:var(--paper);color:var(--ink);font:inherit;font-size:16px;font-weight:600;min-height:48px;padding:10px 16px;border-radius:10px}
+  .choice.on{background:var(--ink);color:#fff}
+  .routePics{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+  .choice.pic{display:flex;flex-direction:column;align-items:stretch;gap:0;min-height:0;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);text-align:left;font-weight:700}
+  .choice.pic img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:#dfe5e9}
+  .choice.pic span{display:flex;align-items:center;gap:8px;padding:10px 4px 4px;font-size:15px}
+  .choice.pic span i{flex:none;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--ink)}
+  .choice.pic.on{background:var(--paper);color:var(--ink);border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+  .choice.pic.on span i{background:var(--ink);box-shadow:inset 0 0 0 2px var(--ink), inset 0 0 0 5px #fff}
+  :focus-visible{outline:3px solid #86b7e0;outline-offset:2px}
+
+  #mapStage{display:none}
+  #mapStage.open{display:block;animation:open .45s ease-out}
+  @keyframes open{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){#mapStage.open{animation:none}}
+
+  /* tool strip beside the map, like the toolbox in Paint */
+  .workspace{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start}
+  .strip{display:flex;flex-direction:column;gap:4px;padding:5px;background:var(--paper);border-radius:12px;box-shadow:0 0 0 1px var(--line)}
+  .strip .sep{height:1px;background:var(--line);margin:3px 4px}
+  .tool{position:relative;appearance:none;display:grid;place-items:center;width:48px;height:44px;border:0;border-radius:9px;background:transparent;
+    color:var(--c);font-size:12px;font-weight:800;letter-spacing:.03em;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+  .tool:hover{background:var(--wash)}
+  .tool.armed{background:var(--c);color:#fff}
+  .tool:disabled{opacity:.3;cursor:not-allowed;background:transparent}
+  .tool .badge{position:absolute;right:2px;bottom:2px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--c);color:#fff;
+    font-size:10px;font-weight:700;line-height:15px;text-align:center}
+  .tool.armed .badge{background:#fff;color:var(--c)}
+  @media (hover:hover){
+    .tool[data-label]:hover::after{content:attr(data-label);position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);white-space:nowrap;
+      background:var(--ink);color:#fff;font-size:12.5px;font-weight:600;padding:4px 8px;border-radius:6px;pointer-events:none;z-index:1000}
+  }
+  @media(max-width:640px){
+    .workspace{grid-template-columns:minmax(0,1fr)}
+    .workspace > *{min-width:0}
+    .strip{flex-direction:row;flex-wrap:wrap;justify-content:center;order:2}
+    .strip .sep{width:1px;height:auto;margin:4px 3px}
+    .tool[data-label]:hover::after{display:none}
+    .mapFrame{aspect-ratio:1/1;min-height:320px}
+  }
+
+  .mapFrame{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#dfe5e9;box-shadow:0 0 0 1px var(--line)}
+  #map{position:absolute;inset:0}
+  #map.routeOn .leaflet-tile-pane{opacity:.4}
+  .north{position:absolute;top:12px;left:56px;z-index:500;width:30px;height:30px;border-radius:50%;background:rgba(28,42,51,.8);color:#fff;
+    font-size:12px;font-weight:700;display:grid;place-items:center;pointer-events:none}
+
+  .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .tools button{appearance:none;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:14px;font-weight:600;padding:8px 14px;border-radius:999px}
+  .tools button:hover{border-color:var(--ink)}
+  .tools button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .tools button:disabled{opacity:.4;cursor:not-allowed;border-color:var(--line)}
+  .status{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;background:var(--wash);border-radius:10px;font-size:14px;color:var(--slate)}
+  .status .measure{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  .status.warn{color:var(--warn)}
+
+  .below{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;margin-top:22px;align-items:start}
+  @media(max-width:640px){.below{grid-template-columns:1fr}}
+  .placed{list-style:none;margin:0;padding:0}
+  .placed li{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+  .placed li:last-child{border-bottom:0}
+  .placed .ic{flex:none;display:grid;place-items:center;min-width:36px;height:24px;padding:0 5px;border-radius:6px;background:var(--c);color:#fff;font-size:11px;font-weight:800;letter-spacing:.03em}
+  .placed .where{margin-left:auto;color:var(--slate);font-variant-numeric:tabular-nums;text-align:right}
+  .placed .x{appearance:none;border:0;background:none;color:var(--faint);font-size:14px;padding:4px 6px;border-radius:6px}
+  .placed .x:hover{color:var(--warn);background:var(--wash)}
+  .empty{font-size:14px;color:var(--faint);margin:6px 0 0}
+  .key{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:160px}
+  .key span{font-size:12px;text-align:center;padding:4px 0;border-radius:5px;background:var(--wash);color:var(--slate);font-weight:600}
+  .keyCap{font-size:12.5px;color:var(--faint);margin:6px 0 0}
+
+  .saveRow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+  .saveRow input{flex:1 1 240px;min-width:0;font:inherit;font-size:16px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--paper)}
+  .saveRow input.need{border-color:var(--warn);background:#fff7f2}
+  .needList{font-size:14px;color:var(--warn);margin:10px 0 0}
+  .outGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  .outGrid div{background:var(--wash);border-radius:10px;padding:12px 8px;text-align:center}
+  .outGrid span{display:block;font-size:12.5px;font-weight:700;color:var(--slate)}
+  .outGrid b{display:block;margin-top:4px;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+  #cableOut #outNote{margin:12px 0 0}
+  @media(max-width:640px){.outGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.outGrid div:last-child{grid-column:1 / -1}}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .shot{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;margin-top:14px;border-radius:12px;box-shadow:0 0 0 1px var(--line)}
+  /* layer switcher icon drawn inline, so it shows even without leaflet/images */
+  .leaflet-control-layers-toggle{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c2a33' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 3 2.5 8 12 13l9.5-5z'/%3E%3Cpath d='m2.5 12 9.5 5 9.5-5'/%3E%3Cpath d='m2.5 16 9.5 5 9.5-5'/%3E%3C/svg%3E") !important;background-size:24px 24px !important;background-repeat:no-repeat;background-position:center}
+  /* map markers */
+  .leaflet-container{font-family:var(--font)}
+  .zoneLabel span{display:block;text-align:center;font-weight:700;font-size:12px;color:#fff;background:rgba(28,42,51,.7);border-radius:4px;padding:1px 3px}
+  .gpsPin{display:block;width:16px;height:16px;border-radius:50%;background:var(--inverter);border:2px solid #fff;box-shadow:0 0 0 3px rgba(47,111,176,.35),0 1px 4px rgba(0,0,0,.35)}
+  .pin{box-sizing:border-box;display:grid;place-items:center;width:40px;height:24px;border-radius:6px;color:#fff;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);cursor:grab;font-size:11px;font-weight:800;letter-spacing:.03em;line-height:1}
+  .pin.exit{width:48px}
+  .pin.p{width:46px;height:auto;min-height:24px;padding:3px 5px 4px;line-height:1.05;text-align:center}
+  .pin.p sub{display:block;font-size:8px;font-weight:800;letter-spacing:0;line-height:1.15;margin-top:1px}
+  .pin.needFloor{box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--warn), 0 1px 5px rgba(0,0,0,.45)}
+  .floorPop .leaflet-popup-content-wrapper{border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.28)}
+  .floorPop .leaflet-popup-content{margin:8px 10px;min-width:112px}
+  .floorPop label{display:block;font-size:12px;font-weight:700;margin:0 0 4px;color:var(--ink)}
+  .floorPop select{width:100%;font:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+  .placed .floorSel{width:92px;font:inherit;font-size:13px;font-weight:600;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+  .placed .floorSel.need{border-color:var(--warn);background:#fff7f2}
+  .ghost{position:fixed;left:0;top:0;z-index:9999;pointer-events:none;transform:translate(-50%,-50%) scale(1.15);opacity:.92}
+  body.dragging, body.dragging *{cursor:grabbing !important}
+  .field{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
+  .field label{font-size:14px;font-weight:600}
+  .field .opt{font-weight:500;color:var(--slate);font-size:13px}
+  .field input,.field select,.field textarea{width:100%;font:inherit;font-size:16px;padding:12px 13px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--paper)}
+  .field textarea{resize:vertical;min-height:88px}
+  .field input.need,.field select.need{border-color:var(--warn);background:#fff7f2}
+  .waitCover{position:fixed;inset:0;z-index:10000;background:rgba(243,246,248,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center}
+  .waitCover[hidden]{display:none !important}
+  .waitCover h2{margin:0;font-size:22px}
+  .waitCover p{margin:0;color:var(--slate);max-width:28ch}
+  .spinner{width:52px;height:52px;border:4px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* cable lengths */
+  .cabTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 14px}
+  @media(max-width:640px){.cabTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .cab{border-radius:12px;box-shadow:0 0 0 1px var(--line);padding:12px 14px;background:var(--wash)}
+  .cab .k{font-size:12.5px;font-weight:700;letter-spacing:.06em;color:var(--slate)}
+  .cab .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+  .cab .v small{font-size:14px;font-weight:600;color:var(--faint);margin-left:3px}
+  .cab .f{font-size:12.5px;color:var(--slate);line-height:1.35}
+  .cabScroll{overflow-x:auto}
+  .cabTable{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}
+  .cabTable th,.cabTable td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  .cabTable th{font-size:12px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+  .cabTable td.n{text-align:right;font-weight:600;white-space:nowrap}
+  .cabTable .sq{display:inline-block;min-width:30px;text-align:center;font-size:12.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--wash)}
+  .cabTable .fx{color:var(--slate);font-size:13.5px}
+  .cabNote{font-size:14px;color:var(--slate);margin:12px 0 0}
+  .cabTable .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+  /* wiring, one layer at a time */
+  .wireBar{margin-top:12px;padding:14px;border-radius:12px;background:var(--wash);box-shadow:0 0 0 1px var(--line)}
+  .wireSteps{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px;padding:0;list-style:none}
+  .wireSteps li{display:flex;align-items:center;gap:7px;padding:6px 11px 6px 7px;border-radius:999px;font-size:14px;font-weight:600;color:var(--faint);background:var(--paper);box-shadow:0 0 0 1px var(--line)}
+  .wireSteps li i{width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #0b1215;opacity:.35}
+  .wireSteps li.now{color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+  .wireSteps li.now i,.wireSteps li.done i{opacity:1}
+  .wireSteps li.done{color:var(--ink)}
+  .wireSteps li small{font-weight:500;color:var(--slate)}
+  .wireMsg{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--ink)}
+  .wireMsg span{font-weight:500;color:var(--slate)}
+  .wayPicks{position:absolute;right:8px;bottom:8px;z-index:700;display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:0}
+  .wayPicks[hidden]{display:none !important}
+  .wayPick{appearance:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:76px;min-height:48px;padding:8px 8px 6px;
+    border:0;border-radius:10px;background:rgba(255,255,255,.96);color:var(--ink);font:inherit;font-weight:700;font-size:11px;line-height:1;text-align:center;
+    box-shadow:0 1px 5px rgba(0,0,0,.35)}
+  .wayPick .mk{flex:none;width:52px;height:3px;border-radius:2px;background:var(--c)}
+  .wayPick .mk.dash{background:repeating-linear-gradient(90deg, var(--c) 0 6px, transparent 6px 16px)}
+  .wayPick .cap{font-size:11px;font-weight:700;letter-spacing:.01em;color:var(--ink)}
+  .wayPick:active{background:var(--wash)}
+  .wireBtns{display:flex;gap:10px;flex-wrap:wrap}
+  .wireBtns .btn{min-height:48px;flex:1 1 140px}
+  .wireBtns .btn:disabled{opacity:.35;cursor:not-allowed}
+  @media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Cable Automation</h1>
+    <h6>Perimeter(S) algo</h6>
+    <p class="lede">Find the site, trace the roof, place the equipment, wire the cables, answer the questions, check the cable lengths, then save.</p>
+    <ol class="steps">
+      <li id="st1" class="now"><b>1</b>Find the site</li>
+      <li id="st2"><b>2</b>Trace the roof</li>
+      <li id="st3"><b>3</b>Set the drop and place the equipment</li>
+      <li id="st4"><b>4</b>Wire the cables</li>
+      <li id="st5"><b>5</b>Save</li>
+    </ol>
+  </header>
+
+  <section class="panel">
+    <h2>Job details</h2>
+    <div class="field">
+      <label for="siteId">Job name</label>
+      <input id="siteId" type="text" placeholder="e.g. RSSEMP16448" aria-label="Job name" aria-required="true" required>
+    </div>
+    <div class="field">
+      <label for="inverterPos">Inverter position</label>
+      <select id="inverterPos" aria-label="Inverter position" aria-required="true" required>
+        <option value="Ground" selected>Ground</option>
+      </select>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Find the site</h2>
+    <p class="hint">Use your location, or paste latitude and longitude.</p>
+    <div class="find">
+      <button type="button" class="btn solid" id="gpsBtn">Use my location</button>
+      <span class="or">or</span>
+      <input id="coordInput" type="text" inputmode="decimal" placeholder="e.g. 19.0760, 72.8777" aria-label="Latitude and longitude">
+      <button type="button" class="btn" id="goBtn">Go</button>
+    </div>
+    <div class="status" id="findStatus" hidden></div>
+  </section>
+
+  <section class="panel" id="mapStage">
+    <h2>Roof and equipment</h2>
+    <p class="hint">Draw the roof, then place each item. After a plant drops, set its floor (G+1 to G+9). That floor sits as a subscript on P1, P2, P3. A plant one floor above the others is on the mumpty. Panels, the inverter and the earth pit stay inside the roof. The meter can sit in a roof square or outside it.</p>
+
+    <div class="workspace">
+      <div class="strip" id="strip" role="toolbar" aria-label="Things to place on the roof" aria-orientation="vertical"></div>
+      <div>
+        <div class="mapFrame"><div id="map"></div><div class="north" aria-hidden="true">N</div><div class="wayPicks" id="wayPicks" hidden></div></div>
+        <div class="tools">
+          <button type="button" id="drawBtn">Draw roof</button>
+          <button type="button" id="undoBtn">Undo corner</button>
+          <button type="button" id="finishBtn">Finish outline</button>
+          <button type="button" id="clearBtn">Clear</button>
+        </div>
+        <div class="status" id="mapStatusBox"><span id="mapStatus">Tap Draw roof to start.</span><span class="measure" id="measure"></span></div>
+        <div class="wireBar" id="wireBar" hidden>
+          <ol class="wireSteps" id="wireSteps" aria-label="Cable layers"></ol>
+          <p class="wireMsg" id="wireMsg" aria-live="polite"></p>
+          <div class="wireBtns">
+            <button type="button" class="btn" id="wireUndo">Undo wire</button>
+            <button type="button" class="btn" id="wireClear">Clear wiring</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="below">
+      <div>
+        <h2>Where things are</h2>
+        <ul class="placed" id="placedList"></ul>
+        <p class="empty" id="placedEmpty">Nothing placed yet.</p>
+      </div>
+      <div>
+        <div class="key" aria-label="Grid square names, north at the top">
+          <span>NW</span><span>N</span><span>NE</span><span>W</span><span>C</span><span>E</span><span>SW</span><span>S</span><span>SE</span>
+        </div>
+        <p class="keyCap">Grid squares, north at the top</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="questions" hidden>
+    <h2>Questions</h2>
+
+    <div class="ask" id="askMeterRun" hidden>
+      <p id="meterRunPrompt">Distance between the inverter and the meter</p>
+      <div class="field">
+        <label for="meterRunInput">Metres</label>
+        <input id="meterRunInput" type="number" inputmode="decimal" min="0" max="10000" step="0.1" placeholder="Metres" aria-label="Off-roof cable length in metres">
+      </div>
+    </div>
+
+    <div class="ask" id="askPit">
+      <p>How far is the earth pit from the building?</p>
+      <div class="field">
+        <label for="pitDrift">Metres</label>
+        <input id="pitDrift" type="number" inputmode="decimal" min="0" max="10000" step="0.1" value="0" aria-label="Earth pit distance from the building, metres">
+      </div>
+    </div>
+
+    <div class="ask" id="askRoute">
+      <p>How does the cable drop down from the roof to the ground floor?</p>
+      <p class="hint">Tap the photo that looks most like this house.</p>
+      <div class="choices routePics" id="routeChoices">
+        <button type="button" class="choice pic" data-value="Straight" aria-label="Straight drop">
+          <img src="route-straight.jpg" alt="">
+          <span><i aria-hidden="true"></i>Straight drop</span>
+        </button>
+        <button type="button" class="choice pic" data-value="Complex" aria-label="Complex route">
+          <img src="route-complex.jpg" alt="">
+          <span><i aria-hidden="true"></i>Complex route</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="cableOut" hidden>
+    <h2>Cable output</h2>
+    <p class="hint">Perimeter (Short). These lengths use the roof width and depth, the cells, the cable drop, and the earth-pit distance. On save they go to the Cable Automation Output sheet and Drive folder.</p>
+    <div class="outGrid">
+      <div><span>DC</span><b id="outDC">—</b></div>
+      <div><span>AC</span><b id="outAC">—</b></div>
+      <div><span>Earthing</span><b id="outEarth">—</b></div>
+      <div><span>LA</span><b id="outLA">—</b></div>
+      <div><span>Conduit</span><b id="outConduit">—</b></div>
+    </div>
+    <p class="hint" id="outNote" hidden></p>
+    <p class="needList" id="outNeed" hidden></p>
+  </section>
+
+  <section class="panel" id="saveStage" hidden>
+    <h2>Save the result</h2>
+    <p class="hint">Saves a zip on this phone. The roof file goes to the Cable Automation folder and sheet. The cable lengths go to the Cable Automation Output folder and sheet.</p>
+    <div class="field">
+      <label for="cxComment">Comments from Cx <span class="opt">Optional</span></label>
+      <textarea id="cxComment" rows="3" maxlength="2000" placeholder="Anything the customer mentioned" aria-label="Comments from Cx, optional"></textarea>
+    </div>
+    <div class="saveRow">
+      <button type="button" class="btn solid" id="saveBtn">Save results</button>
+    </div>
+    <p class="needList" id="saveNeed" hidden></p>
+    <div class="status" id="saveStatus" hidden></div>
+    <img class="shot" id="shotPreview" alt="Saved picture of the roof with the grid and equipment" hidden>
+  </section>
+</div>
+<div id="waitCover" class="waitCover" hidden>
+  <div class="spinner" aria-hidden="true"></div>
+  <h2>Saving this roof</h2>
+  <p>Please wait. Do not close the app until this screen goes away.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>if(typeof L==='undefined') document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>');</script>
+<script>
+const $ = id => document.getElementById(id);
+
+/* ---------- roof frame: the same building-aligned box v37 builds its 3x3 grid on ---------- */
+function roofFrame(outline){
+  const lat0 = outline.reduce((s,p)=>s+p.lat,0)/outline.length;
+  const lng0 = outline.reduce((s,p)=>s+p.lng,0)/outline.length;
+  const scale = 6371000*Math.PI/180, east = scale*Math.cos(lat0*Math.PI/180);
+  const rawP = p => ({x:(p.lng-lng0)*east, y:(p.lat-lat0)*scale});
+  const rawU = p => ({lat:lat0+p.y/scale, lng:lng0+p.x/east});
+  const raw = outline.map(rawP);
+  let best = null;
+  for(let i=0;i<raw.length;i++){
+    const a=raw[i], b=raw[(i+1)%raw.length], dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy);
+    if(len<1e-7) continue;
+    const ux=dx/len, uy=dy/len;
+    let minU=Infinity,maxU=-Infinity,minV=Infinity,maxV=-Infinity;
+    for(const p of raw){ const u=p.x*ux+p.y*uy, v=-p.x*uy+p.y*ux;
+      minU=Math.min(minU,u); maxU=Math.max(maxU,u); minV=Math.min(minV,v); maxV=Math.max(maxV,v); }
+    const area=(maxU-minU)*(maxV-minV);
+    if(!best || area<best.area-1e-9) best={area, angle:Math.atan2(uy,ux)};
+  }
+  let th = best ? best.angle : 0;
+  th -= Math.PI/2*Math.round(th/(Math.PI/2));              // keep N/S/E/W meaning what they say
+  const c=Math.cos(th), s=Math.sin(th);
+  const project = p => { const q=rawP(p); return {x:q.x*c+q.y*s, y:-q.x*s+q.y*c}; };
+  const unproject = p => rawU({x:p.x*c-p.y*s, y:p.x*s+p.y*c});
+  const pts = outline.map(project);
+  const b = {minX:Math.min(...pts.map(p=>p.x)), maxX:Math.max(...pts.map(p=>p.x)),
+             minY:Math.min(...pts.map(p=>p.y)), maxY:Math.max(...pts.map(p=>p.y))};
+  const area = Math.abs(pts.reduce((sum,a,i)=>{const q=pts[(i+1)%pts.length]; return sum+a.x*q.y-q.x*a.y;},0))/2;
+  // nearest point on the roof edge, as v37 does when you set the exit
+  function tap(p){
+    let bestHit=null;
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i], q=pts[(i+1)%pts.length], dx=q.x-a.x, dy=q.y-a.y, l2=dx*dx+dy*dy;
+      const u = l2>1e-12 ? Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l2)) : 0;
+      const pt={x:a.x+u*dx, y:a.y+u*dy}, d=Math.hypot(p.x-pt.x,p.y-pt.y);
+      if(!bestHit || d<bestHit.d) bestHit={pt,d};
+    }
+    return bestHit;
+  }
+  return {project, unproject, tap, bounds:b, w:b.maxX-b.minX, h:b.maxY-b.minY, area, theta:th};
+}
+
+function validOutline(points){
+  if(points.length<3) return false;
+  const o=points[0];
+  const p=points.map(a=>({x:(a.lng-o.lng)*111320*Math.cos(o.lat*Math.PI/180), y:(a.lat-o.lat)*111320}));
+  const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  let area=0;
+  for(let i=0;i<p.length;i++){
+    const a=p[i], b=p[(i+1)%p.length];
+    if(Math.hypot(a.x-b.x,a.y-b.y)<0.01) return false;
+    area+=a.x*b.y-b.x*a.y;
+    for(let j=i+1;j<p.length;j++){
+      if(j===i+1 || (i===0 && j===p.length-1)) continue;
+      const cc=p[j], d=p[(j+1)%p.length];
+      const ov=Math.max(Math.min(a.x,b.x),Math.min(cc.x,d.x))<=Math.min(Math.max(a.x,b.x),Math.max(cc.x,d.x))+1e-9 &&
+               Math.max(Math.min(a.y,b.y),Math.min(cc.y,d.y))<=Math.min(Math.max(a.y,b.y),Math.max(cc.y,d.y))+1e-9;
+      if(ov && cross(a,b,cc)*cross(a,b,d)<=0 && cross(cc,d,a)*cross(cc,d,b)<=0) return false;
+    }
+  }
+  return Math.abs(area)>0.02;
+}
+
+/* ---------- grid cells ---------- */
+const ROWS = [['SW','S','SE'],['W','C','E'],['NW','N','NE']];          // row index counts up from the south edge
+const CELL_NAME = {NW:'North-west',N:'North',NE:'North-east',W:'West',C:'Centre',E:'East',SW:'South-west',S:'South',SE:'South-east'};
+function cellRC(cell){ for(let r=0;r<3;r++){ const c=ROWS[r].indexOf(cell); if(c>=0) return {r,c}; } return null; }
+function cellAt(latlng, strict){
+  const g=frame(); if(!g) return null;
+  const p=g.project(latlng), u=(p.x-g.bounds.minX)/g.w, v=(p.y-g.bounds.minY)/g.h;
+  const m=strict ? 1e-6 : 0.12;
+  if(u<-m || u>1+m || v<-m || v>1+m) return null;
+  const cl=x=>Math.min(2,Math.max(0,Math.floor(Math.min(x, 0.999999)*3)));
+  return ROWS[cl(v)][cl(u)];
+}
+// A meter tap within a finger's width of the roof edge stays in the nearest cell.
+// The margin is 24 screen pixels, and never more than 1.5 m, so a meter that is clearly off the roof stays outside.
+const METER_PAD_PX = 24, METER_PAD_MAX_M = 1.5;
+function meterPadMetres(latlng){
+  if(!S.map || !latlng || !isFinite(S.map.getZoom())) return METER_PAD_MAX_M;
+  const mPerPx = 156543.03392 * Math.cos(latlng.lat*Math.PI/180) / Math.pow(2, S.map.getZoom());
+  if(!isFinite(mPerPx) || mPerPx<=0) return METER_PAD_MAX_M;
+  return Math.min(METER_PAD_MAX_M, METER_PAD_PX * mPerPx);
+}
+function meterTouch(latlng){
+  const g=frame();
+  if(!g || !latlng) return {cell:null, latlng, outside:true, pulled:false};
+  const p=g.project(latlng), b=g.bounds;
+  const u0=(p.x-b.minX)/g.w, v0=(p.y-b.minY)/g.h;
+  const onBox=u0>=-1e-6 && u0<=1+1e-6 && v0>=-1e-6 && v0<=1+1e-6;
+  const cx=Math.min(b.maxX, Math.max(b.minX, p.x)), cy=Math.min(b.maxY, Math.max(b.minY, p.y));
+  if(!onBox && Math.hypot(p.x-cx, p.y-cy) > meterPadMetres(latlng)) return {cell:null, latlng, outside:true, pulled:false};
+  const inset=Math.min(0.05, Math.max(0, g.w/2-1e-4), Math.max(0, g.h/2-1e-4));
+  const x=Math.min(b.maxX-inset, Math.max(b.minX+inset, p.x));
+  const y=Math.min(b.maxY-inset, Math.max(b.minY+inset, p.y));
+  const cl=t=>Math.min(2, Math.max(0, Math.floor(Math.min(Math.max(t,0), 0.999999)*3)));
+  const cell=ROWS[cl((y-b.minY)/g.h)][cl((x-b.minX)/g.w)];
+  const at=onBox ? latlng : g.unproject({x, y});
+  return {cell, latlng:L.latLng(at.lat, at.lng), outside:false, pulled:!onBox};
+}
+function uvToLatLng(u,v){ const g=frame(); const p=g.unproject({x:g.bounds.minX+u*g.w, y:g.bounds.minY+v*g.h}); return L.latLng(p.lat,p.lng); }
+function cellCorners(cell){ const {r,c}=cellRC(cell); return [[c,r],[c+1,r],[c+1,r+1],[c,r+1]].map(([u,v])=>uvToLatLng(u/3,v/3)); }
+function snapToEdge(latlng){ const g=frame(); const hit=g.tap(g.project(latlng)); const q=g.unproject(hit.pt); return L.latLng(q.lat,q.lng); }
+
+/* ---------- tools ---------- */
+const MARK = {exit:'Drop', panels:'PNL', inverter:'INV', meter:'MTR', pit:'PIT'};
+const PLANT_FLOORS = ['G+1','G+2','G+3','G+4','G+5','G+6','G+7','G+8','G+9'];
+function markText(kind, n){ return kind==='panels' && n ? 'P'+n : MARK[kind]; }
+function markBoxFor(text){ const w=String(text).length>3?48:40; return {size:[w,24], anchor:[w/2,12]}; }
+function markBox(kind){ return markBoxFor(MARK[kind]); }
+function pinHtml(it){
+  if(it.kind!=='panels') return `<div class="pin" style="background:${KINDS[it.kind].color}">${markText(it.kind, it.n)}</div>`;
+  const fl=it.floor ? `<sub>${it.floor}</sub>` : '';
+  return `<div class="pin p${it.floor?'':' needFloor'}" style="background:${KINDS.panels.color}">P${it.n}${fl}</div>`;
+}
+function pinBox(it){
+  if(it.kind!=='panels') return markBoxFor(markText(it.kind, it.n));
+  const w=46, h=it.floor?32:24;
+  return {size:[w,h], anchor:[w/2, h/2]};
+}
+function floorOptionsHtml(selected){
+  return `<option value="">Floor</option>`+PLANT_FLOORS.map(f=>`<option value="${f}"${f===selected?' selected':''}>${f}</option>`).join('');
+}
+function plantItems(){ return items.filter(i=>i.kind==='panels').sort((a,b)=>a.n-b.n); }
+function roofFloorValue(){
+  const nums=plantItems().map(i=>floorsOf(i.floor)).filter(n=>n!=null);
+  return nums.length ? Math.min(...nums) : null;
+}
+function roofFloorLabel(){
+  const n=roofFloorValue();
+  return n==null ? '' : 'G+'+n;
+}
+function setPlantFloor(id, floor){
+  const it=items.find(x=>x.id===id); if(!it || it.kind!=='panels') return;
+  it.floor=floor || null;
+  if(S.floorPickId===id) S.floorPickId=null;
+  renderAll();
+}
+const KINDS = {
+  exit:    {name:'Roof drop', color:'#1c2a33', max:1, onEdge:true},
+  panels:  {name:'Panels',    color:'#d9831f', max:3},
+  inverter:{name:'Inverter',  color:'#2f6fb0', max:1},
+  meter:   {name:'Meter',     color:'#0f8a64', max:1},
+  pit:     {name:'Earth pit', color:'#7a5cc4', max:1}
+};
+const ORDER = ['exit','panels','inverter','meter','pit'];
+
+const items = [];        // equipment: {id, kind, n, cell}; placements survive roof edits
+const itemMarkers = {};
+
+const S = {map:null, mode:'idle', pts:[], vtx:[], poly:null, rubber:null, closed:false, grid:[], pin:null, pinMarker:null,
+           skipClick:false, armed:null, hover:null, g:null, exit:null, exitMarker:null, floorPickId:null};
+function frame(){ return (S.closed && validOutline(S.pts)) ? (S.g || (S.g=roofFrame(S.pts))) : null; }
+
+function mapStatus(t, warn){ $('mapStatus').textContent=t; $('mapStatusBox').classList.toggle('warn',!!warn); }
+function findStatus(t){ const el=$('findStatus'); el.hidden=false; el.textContent=t; }
+const fmt = v => (Math.round(v*10)/10).toString();
+function setStep(n){ [1,2,3,4,5].forEach(i=>{ const li=$('st'+i); li.classList.toggle('now',i===n); li.classList.toggle('done',i<n); }); }
+const countOf = kind => kind==='exit' ? (S.exit?1:0) : items.filter(i=>i.kind===kind).length;
+function nextFree(kind){
+  if(kind==='exit') return S.exit ? null : 1;
+  const taken=items.filter(i=>i.kind===kind).map(i=>i.n);
+  for(let n=1;n<=KINDS[kind].max;n++) if(!taken.includes(n)) return n;
+  return null;
+}
+const labelOf = it => it.kind==='panels' ? 'Panels '+it.n : KINDS[it.kind].name;
+const lower = cell => CELL_NAME[cell].toLowerCase();
+
+/* ---------- map ---------- */
+function openMap(){
+  $('mapStage').classList.add('open');
+  if(S.map){ setTimeout(()=>S.map.invalidateSize(),60); return; }
+  if(typeof L==='undefined'){ findStatus('The map could not load. Check the internet connection and reload the page.'); return; }
+  const gSat = L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&hl=en&x={x}&y={y}&z={z}', {subdomains:'0123', maxZoom:22, maxNativeZoom:21, attribution:'Imagery © Google'});
+  const gHyb = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=en&x={x}&y={y}&z={z}', {subdomains:'0123', maxZoom:22, maxNativeZoom:21, attribution:'Imagery © Google'});
+  const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:22, maxNativeZoom:19, attribution:'Imagery © Esri'});
+  S.map = L.map('map', {maxZoom:22, zoomSnap:0.25}).setView([19.0760,72.8777], 16);
+  gSat.addTo(S.map);
+  L.control.layers({'Satellite':gSat, 'Satellite with labels':gHyb, 'Satellite (Esri)':esri}, null, {position:'topright'}).addTo(S.map);
+  S.map.on('click', onMapClick);
+  window.addEventListener('resize', ()=>S.map.invalidateSize());
+  setTimeout(()=>S.map.invalidateSize(), 80);
+  refreshUi();
+}
+
+function flyTo(lat, lng, zoom, note, source){
+  openMap(); if(!S.map) return;
+  S.source = source || {method:'typed'};
+  clearRoof(true);
+  S.pin = L.latLng(lat,lng);
+  if(S.pinMarker) S.map.removeLayer(S.pinMarker);
+  S.pinMarker = L.marker(S.pin, {draggable:true, zIndexOffset:850,
+    icon:L.divIcon({className:'', html:'<span class="gpsPin"></span>', iconSize:[16,16], iconAnchor:[8,8]})}).addTo(S.map);
+  S.map.flyTo([lat,lng], zoom||20, {duration:1});
+  findStatus(note);
+  mapStatus('Pan onto the building if the pin missed it, then tap Draw roof.');
+  setStep(2);
+  const stage=$('mapStage');
+  if(stage.scrollIntoView) stage.scrollIntoView({behavior:(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)?'auto':'smooth', block:'start'});
+}
+
+function locateMe(){
+  if(!navigator.geolocation){ findStatus('This browser cannot read your location. Paste the latitude and longitude instead.'); return; }
+  $('gpsBtn').classList.add('busy');
+  findStatus('Finding you. Standing in the open helps.');
+  navigator.geolocation.getCurrentPosition(pos=>{
+    $('gpsBtn').classList.remove('busy');
+    const {latitude:lat, longitude:lng, accuracy} = pos.coords, acc=Math.round(accuracy);
+    const zoom = acc>80 ? 18 : acc>35 ? 19 : 20;
+    flyTo(lat, lng, zoom, acc>40 ? `Found you, but only to within ${acc} m. Check the pin is on the right house.` : `Found you, to within ${acc} m.`, {method:'gps', accuracyM:acc});
+  }, err=>{
+    $('gpsBtn').classList.remove('busy');
+    const why = err && err.code===1 ? 'Location permission was refused.' : (err && err.code===3 ? 'Finding your location took too long.' : 'Your location could not be found.');
+    findStatus(why+' Paste the latitude and longitude instead.');
+  }, {enableHighAccuracy:true, timeout:14000, maximumAge:8000});
+}
+
+function parseCoords(q){
+  q=String(q||'').trim();
+  const m=q.match(/^([+-]?\d+(?:\.\d+)?)\s*[, ]\s*([+-]?\d+(?:\.\d+)?)$/) || q.match(/@?(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+  if(!m) return null;
+  const a=+m[1], b=+m[2];
+  return (Math.abs(a)<=85 && Math.abs(b)<=180) ? [a,b] : null;
+}
+function goCoords(){
+  const ll=parseCoords($('coordInput').value);
+  if(!ll){ findStatus('Type the latitude first, then the longitude, separated by a comma. For example: 19.0760, 72.8777'); return; }
+  flyTo(ll[0], ll[1], 20, `Showing ${ll[0].toFixed(5)}, ${ll[1].toFixed(5)}.`, {method:'typed', text:$('coordInput').value.trim()});
+}
+
+/* ---------- roof drawing (same interaction as v37) ---------- */
+function redrawPoly(){
+  if(S.poly){ S.map.removeLayer(S.poly); S.poly=null; }
+  if(S.rubber){ S.map.removeLayer(S.rubber); S.rubber=null; }
+  if(S.pts.length>=2 && !S.closed) S.rubber = L.polyline(S.pts, {color:'#d9831f', weight:2, dashArray:'5 5'}).addTo(S.map);
+  if(S.pts.length>=3 && S.closed) S.poly = L.polygon(S.pts, {color:'#0f8a64', weight:2, fillColor:'#0f8a64', fillOpacity:.12, interactive:false}).addTo(S.map);
+}
+function hidePlacements(){ clearGrid(); hideItemMarkers(); hideExit(); if(typeof clearRoutes==='function') clearRoutes(); }
+function makeVtx(latlng, idx){
+  const size = idx===0 ? 14 : 12, col = idx===0 ? '#2f6fb0' : '#d9831f';
+  const m = L.marker(latlng, {draggable:true, zIndexOffset:700,
+    icon:L.divIcon({className:'', html:`<span style="display:block;width:${size}px;height:${size}px;border-radius:50%;background:${col};border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)"></span>`, iconSize:[size,size], iconAnchor:[size/2,size/2]})
+  }).addTo(S.map);
+  let dragged=false;
+  m.on('drag', ()=>{ dragged=true; S.pts[idx]=m.getLatLng(); S.g=null; redrawPoly(); if(S.closed) hidePlacements(); });
+  m.on('dragend', ()=>{ S.pts[idx]=m.getLatLng(); S.g=null; if(S.closed) applyRoof(); else redrawPoly(); setTimeout(()=>{dragged=false;},0); });
+  m.on('click', e=>{
+    L.DomEvent.stop(e); S.skipClick=true; setTimeout(()=>{S.skipClick=false;},0);
+    if(!dragged && S.mode==='draw' && idx===0 && S.pts.length>=3) finishRoof();
+  });
+  return m;
+}
+function rebuildVtx(){ S.vtx.forEach(m=>S.map.removeLayer(m)); S.vtx=S.pts.map((ll,i)=>makeVtx(ll,i)); }
+function nearFirst(latlng){
+  if(S.pts.length<3) return false;
+  return S.map.latLngToContainerPoint(S.pts[0]).distanceTo(S.map.latLngToContainerPoint(latlng)) < 16;
+}
+function addPoint(latlng){
+  if(nearFirst(latlng)){ finishRoof(); return; }
+  S.pts.push(latlng); rebuildVtx(); redrawPoly(); refreshUi();
+  const n=S.pts.length;
+  mapStatus(n<3 ? `${n} corner${n===1?'':'s'} so far. Keep tapping round the parapet.` : `${n} corners. Tap the blue first corner, or Finish outline, to close it.`);
+}
+function finishRoof(){
+  if(S.pts.length<3){ mapStatus('A roof needs at least 3 corners.', true); return; }
+  if(!validOutline(S.pts)){ mapStatus('The edges cross each other. Undo a corner or drag one to fix it.', true); return; }
+  S.mode='idle'; S.closed=true; S.g=null;
+  rebuildVtx(); applyRoof();
+  S.map.fitBounds(L.latLngBounds(S.pts), {padding:[40,40], maxZoom:22});
+  if(!S.exit){ arm('exit', true); mapStatus('Roof traced. Now tap the roof edge where the cables come down, to set the drop.'); }
+}
+function applyRoof(){
+  redrawPoly();
+  if(!validOutline(S.pts)){
+    S.closed=false; S.g=null; hidePlacements(); redrawPoly(); refreshUi();
+    mapStatus('The edges cross each other. Drag a corner back, or undo and redraw.', true);
+    return;
+  }
+  const g=frame();
+  drawGrid();
+  if(S.exit) S.exit=snapToEdge(S.exit);                  // keep the exit on the edge after a corner moves
+  items.forEach(it=>{
+    if(it.lat==null || it.lng==null) return;
+    if(it.kind==='meter'){
+      const hit=meterTouch(L.latLng(it.lat, it.lng));
+      it.cell=hit.cell;
+      it.outside=hit.outside;
+      if(!hit.outside){ it.lat=hit.latlng.lat; it.lng=hit.latlng.lng; }
+      return;
+    }
+    const cell=cellAt(L.latLng(it.lat, it.lng), true);
+    if(cell){ it.cell=cell; it.outside=false; }
+  });
+  const rot=Math.round(g.theta*180/Math.PI);
+  $('measure').textContent = '';
+  mapStatus(`Roof traced with ${S.pts.length} corners`+(rot ? `, grid turned ${Math.abs(rot)}° to match the building.` : '.'));
+  setStep(3); renderAll();
+}
+function undoPoint(){
+  if(!S.pts.length) return;
+  disarm();
+  S.pts.pop(); S.closed=false; S.g=null; S.mode='draw';
+  hidePlacements(); rebuildVtx(); redrawPoly(); $('measure').textContent='';
+  mapStatus(S.pts.length ? `${S.pts.length} corner${S.pts.length===1?'':'s'}. Keep tapping, or close the outline.` : 'Tap the first corner of the roof.');
+  refreshUi(); setStep(2);
+}
+function clearRoof(silent){
+  if(!S.map) return;
+  disarm();
+  S.mode='idle'; S.closed=false; S.pts=[]; S.g=null; S.exit=null;
+  S.vtx.forEach(m=>S.map.removeLayer(m)); S.vtx=[];
+  if(S.poly){ S.map.removeLayer(S.poly); S.poly=null; }
+  if(S.rubber){ S.map.removeLayer(S.rubber); S.rubber=null; }
+  items.length=0; hidePlacements(); renderList();
+  if($('meterRunInput')) $('meterRunInput').value='';
+  $('measure').textContent='';
+  if(!silent){ mapStatus('Outline cleared. Tap Draw roof to start again.'); setStep(2); }
+  refreshUi();
+}
+function startFresh(note){
+  disarm();
+  if(S.map){
+    clearRoof(true);
+    if(S.pinMarker){ S.map.removeLayer(S.pinMarker); S.pinMarker=null; }
+  }
+  S.pin=null; S.source=null;
+  $('coordInput').value='';
+  $('siteId').value='';
+  $('siteId').classList.remove('need');
+  S.floorPickId=null;
+  $('inverterPos').value='Ground';
+  $('inverterPos').classList.remove('need');
+  if($('meterRunInput')){ $('meterRunInput').value=''; $('meterRunInput').classList.remove('need'); }
+  if($('pitDrift')){ $('pitDrift').value='0'; $('pitDrift').classList.remove('need'); }
+  if($('cxComment')) $('cxComment').value='';
+  document.querySelectorAll('.choice.on').forEach(b=>b.classList.remove('on'));
+  $('questions').hidden=true;
+  $('askMeterRun').hidden=true;
+  document.querySelectorAll('.pin.ghost').forEach(el=>el.remove());
+  document.body.classList.remove('dragging');
+  const shot=$('shotPreview'); shot.hidden=true; shot.removeAttribute('src');
+  const saveMsg=$('saveStatus'); saveMsg.hidden=true; saveMsg.textContent='';
+  $('saveStage').hidden=true;
+  if($('cableOut')) $('cableOut').hidden=true;
+  S.wire={};
+  $('mapStage').classList.remove('open');
+  $('findStatus').hidden=false;
+  $('findStatus').textContent=note;
+  setStep(1);
+  refreshSaveGate();
+  window.scrollTo({top:0, behavior:(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)?'auto':'smooth'});
+}
+function startDraw(){
+  if(S.mode==='draw'){ S.mode='idle'; refreshUi(); mapStatus('Drawing paused. Tap Draw roof to carry on.'); return; }
+  if(S.closed) clearRoof(true);
+  disarm();
+  S.mode='draw'; refreshUi();
+  mapStatus('Tap the first corner of the roof.');
+}
+
+/* ---------- 3x3 grid overlay ---------- */
+function clearGrid(){ if(S.map) S.grid.forEach(l=>S.map.removeLayer(l)); S.grid=[]; clearHover(); }
+function drawGrid(){
+  clearGrid();
+  if(!frame()) return;
+  const line=(a,b)=>S.grid.push(L.polyline([a,b],{color:'#fff',weight:1.5,dashArray:'4 4',opacity:.95,interactive:false}).addTo(S.map));
+  const c=[uvToLatLng(0,0),uvToLatLng(1,0),uvToLatLng(1,1),uvToLatLng(0,1)];
+  S.grid.push(L.polyline([...c,c[0]],{color:'#fff',weight:2,dashArray:'6 4',interactive:false}).addTo(S.map));
+  for(const t of [1/3,2/3]){ line(uvToLatLng(t,0),uvToLatLng(t,1)); line(uvToLatLng(0,t),uvToLatLng(1,t)); }
+  for(let r=0;r<3;r++) for(let col=0;col<3;col++){
+    S.grid.push(L.marker(uvToLatLng((col+.5)/3,(r+.5)/3), {interactive:false, zIndexOffset:-200,
+      icon:L.divIcon({className:'zoneLabel', html:'<span>'+ROWS[r][col]+'</span>', iconSize:[28,18], iconAnchor:[14,9]})}).addTo(S.map));
+  }
+}
+// hover feedback: a square for equipment, a dot on the edge for the exit
+function showHover(kind, latlng){
+  const color=KINDS[kind].color;
+  if(kind==='meter' && latlng && frame()){
+    const hit=meterTouch(latlng);
+    if(hit.outside){
+      if(S.hover && S.hover.outside){ S.hover.layer.setLatLng(latlng); return; }
+      clearHover();
+      S.hover={outside:true, layer:L.circleMarker(latlng,{radius:9,color:'#fff',weight:3,fillColor:color,fillOpacity:1,interactive:false}).addTo(S.map)};
+      return;
+    }
+    if(S.hover && S.hover.cell===hit.cell) return;
+    clearHover();
+    S.hover={cell:hit.cell, layer:L.polygon(cellCorners(hit.cell),{color, weight:2, fillColor:color, fillOpacity:.35, interactive:false}).addTo(S.map)};
+    return;
+  }
+  const cell = latlng ? cellAt(latlng, !KINDS[kind].onEdge) : null;
+  if(!cell){ clearHover(); return; }
+  if(KINDS[kind].onEdge){
+    const at=snapToEdge(latlng);
+    if(S.hover && S.hover.edge){ S.hover.layer.setLatLng(at); return; }
+    clearHover();
+    S.hover={edge:true, layer:L.circleMarker(at,{radius:9,color:'#fff',weight:3,fillColor:color,fillOpacity:1,interactive:false}).addTo(S.map)};
+    return;
+  }
+  if(S.hover && S.hover.cell===cell) return;
+  clearHover();
+  S.hover={cell, layer:L.polygon(cellCorners(cell),{color, weight:2, fillColor:color, fillOpacity:.35, interactive:false}).addTo(S.map)};
+}
+function clearHover(){ if(S.hover){ if(S.map) S.map.removeLayer(S.hover.layer); S.hover=null; } }
+
+/* ---------- placing ---------- */
+function placeAt(kind, latlng){
+  const cell=cellAt(latlng, kind!=='exit');
+  if(kind==='meter'){
+    const n=nextFree(kind); if(!n) return false;
+    const hit=meterTouch(latlng);
+    items.push({id:kind+n, kind, n, cell:hit.cell, outside:hit.outside, lat:hit.latlng.lat, lng:hit.latlng.lng});
+    renderAll();
+    if(hit.outside){
+      mapStatus('Meter is outside the roof. Enter the distance.');
+      revealMeterQuestion();
+    } else {
+      const where=hit.pulled ? `just outside the line, so it stays in the ${lower(hit.cell)} square` : `in the ${lower(hit.cell)} square`;
+      mapStatus(placementsDone() ? `Meter is ${where}. Wire L1.` : `Meter is ${where}.`);
+    }
+    return true;
+  }
+  if(!cell){ mapStatus(KINDS[kind].onEdge ? 'That is too far from the roof. Tap on the roof edge.' : 'Drop it inside the roof.', true); return false; }
+  if(kind==='exit'){
+    S.exit=snapToEdge(latlng);
+    renderAll();
+    mapStatus(`Roof drop set on the ${lower(cellAt(S.exit))} side.`);
+    return true;
+  }
+  const n=nextFree(kind); if(!n) return false;
+  const it={id:kind+n, kind, n, cell, outside:false, lat:latlng.lat, lng:latlng.lng};
+  if(kind==='panels') it.floor=null;
+  items.push(it);
+  if(kind==='panels') S.floorPickId=it.id;
+  renderAll();
+  if(kind==='panels'){
+    mapStatus(`P${n} is in the ${lower(cell)} square. Set its floor.`);
+  } else {
+    mapStatus(placementsDone()
+      ? `${labelOf(it)} is in the ${lower(cell)} square. Wire L1.`
+      : `${labelOf(it)} is in the ${lower(cell)} square.`);
+  }
+  return true;
+}
+function removeItem(id){
+  if(S.floorPickId===id) S.floorPickId=null;
+  if(id==='exit'){ S.exit=null; renderAll(); mapStatus('Roof drop removed.'); return; }
+  const i=items.findIndex(x=>x.id===id); if(i<0) return;
+  const it=items.splice(i,1)[0];
+  if(it.kind==='meter' && $('meterRunInput')) $('meterRunInput').value='';
+  renderAll();
+  mapStatus(`${labelOf(it)} removed.`);
+}
+
+function hideExit(){ if(S.exitMarker && S.map){ S.map.removeLayer(S.exitMarker); } S.exitMarker=null; }
+function renderExit(){
+  hideExit();
+  if(!S.exit || !frame()) return;
+  const m=L.marker(S.exit,{draggable:true, zIndexOffset:950, title:'Roof drop',
+    icon:L.divIcon({className:'', html:`<div class="pin exit" style="background:${KINDS.exit.color}">${MARK.exit}</div>`, iconSize:markBox('exit').size, iconAnchor:markBox('exit').anchor})}).addTo(S.map);
+  m.on('drag', ()=>showHover('exit', m.getLatLng()));
+  m.on('dragend', ()=>{
+    clearHover();
+    const ll=m.getLatLng();
+    if(!cellAt(ll)){ renderExit(); mapStatus('That is too far from the roof, so the drop went back. Place it on the roof edge.', true); return; }
+    S.exit=snapToEdge(ll); renderAll();
+    mapStatus(`Roof drop moved to the ${lower(cellAt(S.exit))} side.`);
+  });
+  m.on('click', e=>{ L.DomEvent.stop(e); S.skipClick=true; setTimeout(()=>{S.skipClick=false;},0); });
+  S.exitMarker=m;
+}
+
+function hideItemMarkers(){ Object.values(itemMarkers).forEach(m=>S.map && S.map.removeLayer(m)); for(const k in itemMarkers) delete itemMarkers[k]; }
+function bindPlantFloorPopup(m, it){
+  const html=`<label for="floor-${it.id}">P${it.n} floor</label><select id="floor-${it.id}" aria-label="P${it.n} floor">${floorOptionsHtml(it.floor)}</select>`;
+  m.bindPopup(html, {closeButton:false, autoClose:false, closeOnClick:true, className:'floorPop', maxWidth:160, autoPan:true});
+  m.on('popupopen', e=>{
+    const root=e.popup.getElement();
+    if(root) L.DomEvent.disableClickPropagation(root);
+    const sel=root && root.querySelector('select');
+    if(!sel) return;
+    sel.focus();
+    sel.addEventListener('change', ()=>{
+      if(!sel.value) return;
+      setPlantFloor(it.id, sel.value);
+      mapStatus(`P${it.n} is on ${sel.value}.`);
+    }, {once:true});
+  });
+  m.on('popupclose', ()=>{ if(S.floorPickId===it.id) S.floorPickId=null; });
+}
+function renderItems(){
+  hideItemMarkers();
+  const g=frame(); if(!g) return;
+  items.forEach(it=>{
+    const at = (it.lat!=null && it.lng!=null) ? L.latLng(it.lat, it.lng) : uvToLatLng(.5, .5);
+    const whereName = it.outside ? 'outside the roof' : CELL_NAME[it.cell];
+    const box=pinBox(it);
+    const m=L.marker(at,{draggable:true, zIndexOffset:900, title:labelOf(it)+(it.kind==='panels' && it.floor ? ' · '+it.floor : '')+', '+whereName,
+      icon:L.divIcon({className:'', html:pinHtml(it), iconSize:box.size, iconAnchor:box.anchor})
+    }).addTo(S.map);
+    let dragged=false;
+    m.on('drag', ()=>{ dragged=true; showHover(it.kind, m.getLatLng()); });
+    m.on('dragend', ()=>{
+      clearHover();
+      const ll=m.getLatLng();
+      const cell2=cellAt(ll, true);
+      if(it.kind==='meter'){
+        const wasOutside=!!it.outside;
+        const hit=meterTouch(ll);
+        it.lat=hit.latlng.lat; it.lng=hit.latlng.lng; it.cell=hit.cell; it.outside=hit.outside;
+        if(!it.outside && $('meterRunInput')) $('meterRunInput').value='';
+        renderAll();
+        if(it.outside){
+          mapStatus('Meter is outside the roof. Enter the distance.');
+          revealMeterQuestion();
+        } else if(hit.pulled){
+          mapStatus(`Meter was just outside the line, so it stays in the ${lower(hit.cell)} square.`);
+        } else if(wasOutside){
+          mapStatus(`Meter is in the ${lower(hit.cell)} square.`);
+        } else {
+          mapStatus(`Meter is in the ${lower(hit.cell)} square.`);
+        }
+        setTimeout(()=>{dragged=false;},0);
+        return;
+      }
+      if(!cell2){ renderItems(); mapStatus('That is outside the roof, so it went back.', true); setTimeout(()=>{dragged=false;},0); return; }
+      it.lat=ll.lat; it.lng=ll.lng; it.cell=cell2; it.outside=false;
+      renderAll();
+      mapStatus(`${labelOf(it)} is in the ${lower(cell2)} square.`);
+      setTimeout(()=>{dragged=false;},0);
+    });
+    m.on('click', e=>{
+      L.DomEvent.stop(e); S.skipClick=true; setTimeout(()=>{S.skipClick=false;},0);
+      if(dragged) return;
+      if(it.kind==='panels'){ S.floorPickId=it.id; m.openPopup(); }
+    });
+    if(it.kind==='panels') bindPlantFloorPopup(m, it);
+    itemMarkers[it.id]=m;
+  });
+  if(S.floorPickId && itemMarkers[S.floorPickId]){
+    const pick=S.floorPickId;
+    setTimeout(()=>{ const mm=itemMarkers[pick]; if(mm) mm.openPopup(); }, 0);
+  }
+}
+
+function renderList(){
+  const ul=$('placedList'); ul.innerHTML='';
+  const rows=[];
+  if(S.exit && frame()){ const cell=cellAt(S.exit); rows.push({id:'exit', kind:'exit', label:'Roof drop', where:`${CELL_NAME[cell]} side (${cell})`}); }
+  [...items].sort((a,b)=>ORDER.indexOf(a.kind)-ORDER.indexOf(b.kind) || a.n-b.n)
+    .forEach(it=>rows.push({id:it.id, kind:it.kind, n:it.n, floor:it.floor, label:labelOf(it), where:it.outside ? 'Outside the roof' : `${CELL_NAME[it.cell]} (${it.cell})`}));
+  rows.forEach(row=>{
+    const li=document.createElement('li');
+    const floorSel = row.kind==='panels'
+      ? `<select class="floorSel${row.floor?'':' need'}" aria-label="P${row.n} floor">${floorOptionsHtml(row.floor)}</select>`
+      : '';
+    li.innerHTML=`<span class="ic" style="--c:${KINDS[row.kind].color}">${markText(row.kind, row.n)}</span><span>${row.label}</span>`+
+      floorSel+
+      `<span class="where">${row.where}</span><button type="button" class="x" aria-label="Remove ${row.label}">Remove</button>`;
+    li.querySelector('.x').addEventListener('click', ()=>removeItem(row.id));
+    const sel=li.querySelector('.floorSel');
+    if(sel) sel.addEventListener('change', ()=>setPlantFloor(row.id, sel.value));
+    ul.appendChild(li);
+  });
+  $('placedEmpty').hidden = rows.length>0;
+}
+
+/* ---------- the tool strip ---------- */
+let dragLive=false;
+function renderStrip(){
+  if(dragLive) return;
+  const strip=$('strip'); strip.innerHTML='';
+  const ready=!!frame();
+  ORDER.forEach((kind,i)=>{
+    const k=KINDS[kind], count=countOf(kind), full=count>=k.max;
+    const b=document.createElement('button');
+    b.type='button'; b.className='tool'+(S.armed===kind?' armed':'');
+    b.style.setProperty('--c', k.color);
+    const state = !ready ? 'trace the roof first' : full ? (k.max>1 ? `all ${k.max} placed` : 'placed') : (k.max>1 ? `${count} of ${k.max} placed` : 'not placed yet');
+    b.dataset.label = k.name;
+    b.title = `${k.name}: ${state}`;
+    b.setAttribute('aria-label', `${k.name}, ${state}`);
+    b.innerHTML = MARK[kind] + (k.max>1 && count ? `<span class="badge">${count}</span>` : (full ? '<span class="badge">✓</span>' : ''));
+    b.disabled = !ready || full;
+    attachDrag(b, kind);
+    strip.appendChild(b);
+    if(i===0){ const sep=document.createElement('div'); sep.className='sep'; strip.appendChild(sep); }
+  });
+}
+
+function removeDragGhosts(){
+  document.querySelectorAll('.pin.ghost').forEach(el=>el.remove());
+  document.body.classList.remove('dragging');
+  dragLive=false;
+}
+function attachDrag(tool, kind){
+  let start=null, ghost=null, pid=null;
+  const overMap=(x,y)=>{ const r=$('map').getBoundingClientRect(); return x>=r.left && x<=r.right && y>=r.top && y<=r.bottom ? r : null; };
+  const toLatLng=(x,y,r)=>S.map.containerPointToLatLng(L.point(x-r.left, y-r.top));
+  const stopWatch=()=>{
+    window.removeEventListener('pointerup', onRelease);
+    window.removeEventListener('pointercancel', onRelease);
+  };
+  const cleanup=()=>{
+    if(ghost){ ghost.remove(); ghost=null; }
+    document.body.classList.remove('dragging');
+    clearHover();
+    dragLive=false;
+    start=null; pid=null;
+    stopWatch();
+  };
+  const onRelease=e=>{
+    if(pid==null || !e || e.pointerId!==pid) return;
+    const dragged=!!ghost;
+    const x=e.clientX, y=e.clientY;
+    cleanup();
+    if(!dragged){ arm(kind); return; }
+    renderStrip();
+    const r=overMap(x,y), ll=r ? toLatLng(x,y,r) : null;
+    if(ll) placeAt(kind, ll);
+    else mapStatus('Drop it on the roof in the map.', true);
+  };
+
+  tool.addEventListener('pointerdown', e=>{
+    if(tool.disabled || e.button>0) return;
+    removeDragGhosts();
+    start={x:e.clientX, y:e.clientY}; pid=e.pointerId;
+    try{ tool.setPointerCapture(pid); }catch(err){}
+    window.addEventListener('pointerup', onRelease);
+    window.addEventListener('pointercancel', onRelease);
+  });
+  tool.addEventListener('pointermove', e=>{
+    if(!start || e.pointerId!==pid) return;
+    if(!ghost && Math.hypot(e.clientX-start.x, e.clientY-start.y) > 6){
+      S.armed=null;
+      dragLive=true;
+      ghost=document.createElement('div');
+      ghost.className='pin ghost'+(kind==='exit'?' exit':''); ghost.style.background=KINDS[kind].color; ghost.textContent=markText(kind, nextFree(kind));
+      document.body.appendChild(ghost); document.body.classList.add('dragging');
+    }
+    if(ghost){
+      ghost.style.left=e.clientX+'px'; ghost.style.top=e.clientY+'px';
+      const r=overMap(e.clientX,e.clientY);
+      showHover(kind, r ? toLatLng(e.clientX,e.clientY,r) : null);
+    }
+  });
+  tool.addEventListener('lostpointercapture', e=>{
+    if(pid!=null && e.pointerId===pid && ghost) onRelease(e);
+  });
+  tool.addEventListener('keydown', e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); arm(kind); } });
+}
+window.addEventListener('blur', removeDragGhosts);
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) removeDragGhosts(); });
+
+function arm(kind, quiet){
+  if(S.armed===kind && !quiet){ disarm(); mapStatus('Cancelled.'); return; }
+  S.armed=kind; renderStrip();
+  if(quiet) return;
+  const n=nextFree(kind);
+  mapStatus(kind==='exit' ? 'Tap the roof edge for the drop.'
+          : kind==='meter' ? 'Tap a roof square for the meter, or tap outside the roof.'
+          : `Tap the roof for ${kind==='panels' ? 'panels '+n : 'the '+KINDS[kind].name.toLowerCase()}.`);
+}
+function disarm(){ if(S.armed){ S.armed=null; renderStrip(); } }
+
+function meterItem(){ return items.find(i=>i.kind==='meter'); }
+function meterOutside(){ const m=meterItem(); return !!(m && m.outside); }
+function placementsDone(){
+  return !!frame() && !!S.exit && items.some(i=>i.kind==='panels') && ['inverter','meter','pit'].every(k=>items.some(i=>i.kind===k));
+}
+function inverterPosition(){ return $('inverterPos') ? $('inverterPos').value : ''; }
+function meterRunLength(){
+  const el=$('meterRunInput');
+  if(!el) return null;
+  const raw=String(el.value||'').trim();
+  if(!raw) return null;
+  const n=parseFloat(raw);
+  if(!isFinite(n) || n<0 || n>10000) return null;
+  return n;
+}
+function pitDrift(){
+  const el=$('pitDrift');
+  if(!el) return null;
+  const raw=String(el.value).trim();
+  if(raw==='') return null;
+  const n=parseFloat(raw);
+  if(!isFinite(n) || n<0 || n>10000) return null;
+  return n;
+}
+function refreshMeterPrompt(){
+  const p=$('meterRunPrompt');
+  if(!p) return;
+  const pos=inverterPosition();
+  p.textContent = pos==='Terrace' ? 'Distance between the drop and the meter'
+    : pos==='Ground' ? 'Distance between the inverter and the meter'
+    : 'Set the inverter position, then enter the distance.';
+}
+function revealMeterQuestion(){
+  const box=$('askMeterRun');
+  if(!box || box.hidden) return;
+  const reduce=window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  box.scrollIntoView({block:'center', behavior:reduce?'auto':'smooth'});
+  const input=$('meterRunInput');
+  if(input) setTimeout(()=>{ try{ input.focus({preventScroll:true}); }catch(e){ input.focus(); } }, 280);
+}
+function choiceValue(groupId){
+  const on=document.querySelector('#'+groupId+' .choice.on');
+  return on ? on.dataset.value : '';
+}
+function refreshQuestions(){
+  const box=$('questions');
+  if(!box) return;
+  const ready=placementsDone();
+  const outside=meterOutside();
+  box.hidden=!ready && !outside;
+  $('askMeterRun').hidden=!outside;
+  $('askPit').hidden=!ready;
+  $('askRoute').hidden=!ready;
+  refreshMeterPrompt();
+}
+function missingBits(){
+  const miss=[];
+  if(!frame()) miss.push('Roof outline');
+  if(!S.exit) miss.push('Roof drop');
+  if(!items.some(i=>i.kind==='panels')) miss.push('Panels');
+  plantItems().forEach(p=>{ if(!p.floor) miss.push('P'+p.n+' floor'); });
+  ['inverter','meter','pit'].forEach(k=>{ if(!items.some(i=>i.kind===k)) miss.push(KINDS[k].name); });
+  if(!$('siteId').value.trim()) miss.push('Job name');
+  if(!inverterPosition()) miss.push('Inverter position');
+  if(meterOutside() && inverterPosition() && meterRunLength()==null){
+    miss.push(inverterPosition()==='Terrace' ? 'Drop to meter distance' : 'Inverter to meter distance');
+  }
+  if(placementsDone()){
+    if(pitDrift()==null) miss.push('Earth pit distance');
+    if(!choiceValue('routeChoices')) miss.push('Cable drop');
+    if(!wiringDone()) miss.push('Cable wiring');
+  }
+  return miss;
+}
+function refreshSaveGate(){
+  renderCables();
+  renderCableOutput();
+  const btn=$('saveBtn'), note=$('saveNeed');
+  if(!btn || !note) return;
+  const miss=missingBits();
+  btn.disabled=miss.length>0;
+  note.hidden=miss.length===0;
+  note.textContent=miss.length ? 'Still needed before saving: '+miss.join(', ')+'.' : '';
+}
+function renderAll(){ renderItems(); renderExit(); renderList(); renderStrip(); markStale(); $('saveStage').hidden = !frame(); refreshQuestions(); refreshSaveGate(); }
+
+/* ---------- map clicks ---------- */
+function onMapClick(e){
+  if(S.skipClick) return;
+  if(S.mode==='draw'){ addPoint(e.latlng); return; }
+  if(S.armed){
+    const kind=S.armed;
+    if(placeAt(kind, e.latlng)){ S.armed=null; renderStrip(); }
+  }
+}
+
+function refreshUi(){
+  if(!S.map) return;
+  $('drawBtn').classList.toggle('on', S.mode==='draw');
+  $('drawBtn').textContent = S.mode==='draw' ? 'Drawing…' : (S.closed ? 'Redraw roof' : 'Draw roof');
+  $('undoBtn').disabled = S.pts.length===0;
+  $('finishBtn').disabled = S.closed || S.pts.length<3;
+  $('clearBtn').disabled = S.pts.length===0;
+  renderStrip();
+  $('saveStage').hidden = !frame();
+  refreshQuestions();
+  refreshSaveGate();
+  markStale();
+}
+
+/* ---------- cable lengths: the same maths as the Cable Calculation sheet ---------- */
+const CAB = {floorH:3.5, plantHft:6, alpha:{Straight:1, Complex:1.35}};
+const RING=['NW','N','NE','E','SE','S','SW','W'], CORNERS=['NW','NE','SW','SE'];
+const NX=[0,1,2,3,3,4,5,6,6], NY=[0,1,1,2,3,4,4,5,6], CX=[1,1,1,0,1,1,1,0], CY=[1,0,1,1,1,0,1,1];
+// bright wire colours, each drawn over a dark outline so they read on light and dark roofs
+const LAYER_L1 = {k:'L1', from:'P → Ex', ui:'P → Drop', what:'panels to the roof drop', color:'#ff3b30', name:'Red', ends:c=>[c.P, c.Ex], at:['panels','exit']};
+const LAYER_L4 = {k:'L4', from:'Ex → GC', ui:'Drop → GC', what:'roof drop to the earth pit', color:'#e600c8', name:'Magenta', ends:c=>[c.Ex, c.GC], at:['exit','pit']};
+const GROUND_LAYERS = [
+  LAYER_L1,
+  {k:'L2', from:'Ex → Inv', ui:'Drop → Inv', what:'roof drop to the inverter', color:'#2f86ff', name:'Blue', ends:c=>[c.Ex, c.Inv], at:['exit','inverter']},
+  {k:'L3', from:'Inv → GC', what:'inverter to the earth pit', color:'#22c55e', name:'Green', ends:c=>[c.Inv, c.GC], at:['inverter','pit']},
+  LAYER_L4
+];
+const TERRACE_LAYERS = [
+  LAYER_L1,
+  {k:'L2', from:'Inv → Ex', ui:'Inv → Drop', what:'inverter to the roof drop', color:'#2f86ff', name:'Blue', ends:c=>[c.Inv, c.Ex], at:['inverter','exit']},
+  {k:'L3', from:'P → Inv', what:'panels to the inverter', color:'#22c55e', name:'Green', ends:c=>[c.P, c.Inv], at:['panels','inverter']},
+  LAYER_L4
+];
+function cableLayers(){ return inverterPosition()==='Terrace' ? TERRACE_LAYERS : GROUND_LAYERS; }
+function l5Meta(){
+  const terrace=inverterPosition()==='Terrace';
+  return {k:'L5', from:terrace?'Ex → M':'Inv → M', ui:terrace?'Drop → M':'Inv → M',
+    what:terrace?'roof drop to the meter':'inverter to the meter', color:'#ff7a18', name:'Orange',
+    ends:c=>terrace?[c.Ex, c.M]:[c.Inv, c.M], at:terrace?['exit','meter']:['inverter','meter']};
+}
+function activeLayers(){ return meterOutside() ? cableLayers() : cableLayers().concat(l5Meta()); }
+const CASING = '#0b1215';
+S.wire = {};             // layer -> {sig:'NW>SE', key:'cw'|'acw'|...}, set one layer at a time on the map
+S.routeLayers = [];
+
+// every way a cable can go from p to q on one level; sx = X/3, sy = Y/3 (sheet A4, B4)
+function routeOptions(p, q, sx, sy){
+  const m=Math.max(sx,sy), ends=2*(sx+sy);
+  if(p===q) return [{key:'same', path:[p], len:m, f:'max(X/3, Y/3)'}];
+  if(p==='C' || q==='C'){
+    const o = p==='C' ? q : p;
+    const flip = path => p==='C' ? path.slice().reverse() : path;
+    if(!CORNERS.includes(o)) return [{key:'direct', path:flip([o,'C']), len:ends, f:'(2X + 2Y)/3'}];
+    const i=RING.indexOf(o);
+    return [{key:'cw',  path:flip([o, RING[(i+1)%8], 'C']), len:ends+m, f:'(2X + 2Y)/3 + max(X/3, Y/3)'},
+            {key:'acw', path:flip([o, RING[(i+7)%8], 'C']), len:ends+m, f:'(2X + 2Y)/3 + max(X/3, Y/3)'}];
+  }
+  const i=RING.indexOf(p)+1, j=RING.indexOf(q)+1, w=j<i?6:0;
+  const cw={x:NX[j-1]-NX[i]+w, y:NY[j-1]-NY[i]+w};
+  const acw={x:6-CX[i-1]-CX[j-1]-cw.x, y:6-CY[i-1]-CY[j-1]-cw.y};
+  const walk = d => { const out=[p]; let k=RING.indexOf(p); while(RING[k]!==q){ k=(k+d+8)%8; out.push(RING[k]); } return out; };
+  return [{key:'cw',  path:walk(1),  len:ends+cw.x*sx+cw.y*sy,   f:`(${2+cw.x}X + ${2+cw.y}Y)/3`},
+          {key:'acw', path:walk(-1), len:ends+acw.x*sx+acw.y*sy, f:`(${2+acw.x}X + ${2+acw.y}Y)/3`}];
+}
+// Short / Long wording for one option among the ways a layer can go
+function wayName(o, opts, a, b){
+  if(opts.length<2) return a===b ? 'Same square' : 'One way only';
+  const lens=opts.map(x=>x.len), lo=Math.min(...lens), hi=Math.max(...lens);
+  if(hi-lo<1e-9) return o.key==='cw' ? 'Clockwise' : 'Anticlockwise';
+  return o.len-lo<1e-9 ? 'Short' : 'Long';
+}
+function floorsOf(v){ if(!v) return null; if(v==='G') return 0; const n=parseInt(String(v).replace(/^G\+/,''),10); return isFinite(n)?n:null; }
+
+// the layers, with what has been wired so far; layers with only one way are wired for you
+function wiring(){
+  const g=frame();
+  if(!placementsDone() || !g) return null;
+  const EW=g.w, NS=g.h, sx=Math.floor(EW/3), sy=Math.floor(NS/3);          // =INT(EW/3), =INT(NS/3)
+  const cell=k=>((items.filter(i=>i.kind===k).sort((a,b)=>a.n-b.n)[0])||{}).cell;
+  const cells={P:cell('panels'), Ex:cellAt(S.exit), Inv:cell('inverter'), M:cell('meter'), GC:cell('pit')};
+  const L={}; let current=null;
+  activeLayers().forEach(meta=>{
+    const [a,b]=meta.ends(cells), opts=routeOptions(a,b,sx,sy), sig=a+'>'+b;
+    let w=S.wire[meta.k];
+    if(w && w.sig!==sig){ delete S.wire[meta.k]; w=null; }                 // an end moved, so this layer needs wiring again
+    if(!w && !current && opts.length===1){ S.wire[meta.k]={sig, key:opts[0].key}; w=S.wire[meta.k]; }
+    const pick = w ? opts.find(o=>o.key===w.key) : null;
+    const lay={...meta, a, b, sig, opts, done:!!pick};
+    if(pick) Object.assign(lay, pick, {way:wayName(pick,opts,a,b), dir:pick.key==='cw'?'clockwise':pick.key==='acw'?'anticlockwise':''});
+    if(!pick && !current) current=meta.k;
+    L[meta.k]=lay;
+  });
+  if(meterOutside()){
+    const entered=meterRunLength();
+    const terrace=inverterPosition()==='Terrace';
+    L.AC={k:'L5', from:terrace?'Ex → M':'Inv → M', a:terrace?cells.Ex:cells.Inv, b:'Outside', opts:[], path:[], done:entered!=null,
+      len:entered==null?0:entered, way:entered==null?'Not entered':'Entered', f:'Entered length', dir:''};
+  } else {
+    L.AC=L.L5;
+  }
+  return {EW, NS, sx, sy, cells, L, current, doneCount:activeLayers().filter(m=>L[m.k].done).length};
+}
+function wiringDone(){ const w=wiring(); return !!w && !w.current; }
+
+function cableCalc(){
+  const w=wiring();
+  if(!w) return {ready:false, need:[]};
+  const need=[];
+  if(w.current) need.push('Wire the cables on the map ('+w.doneCount+' of '+activeLayers().length+' done)');
+  const floors=roofFloorValue();                      if(floors==null) need.push('Plant floor');
+  const routeAns=choiceValue('routeChoices');          if(!routeAns) need.push('Cable drop');
+  const drift=pitDrift();                              if(drift==null) need.push('Earth pit distance');
+  if(meterOutside() && meterRunLength()==null) need.push(inverterPosition()==='Terrace' ? 'Drop to meter distance' : 'Inverter to meter distance');
+  if(need.length) return {ready:false, need, ...w};
+  const L=w.L;
+  const alpha=CAB.alpha[routeAns], V=floors*CAB.floorH, Va=V*alpha, ph=CAB.plantHft*0.3048;
+  const DC=L.L1.len+Va+L.L2.len+ph;
+  const LA=L.L1.len+Va+L.L4.len+ph;
+  const GC=L.L1.len+Va+Math.max(L.L2.len,L.L4.len)+L.L3.len+drift+ph;
+  const off=meterOutside() ? meterRunLength() : null;
+  const groundOff=meterOutside() && inverterPosition()==='Ground' ? off : null;
+  const terraceOff=meterOutside() && inverterPosition()==='Terrace' ? off : null;
+  const AC=meterOutside() ? groundOff : L.AC.len;
+  const l5Way = L.L5 && L.L5.done && L.L5.way ? L.L5.way : '';
+  return {ready:true, ...w, floors, V, alpha, routeAns, Va, ph, drift, DC, LA, GC, AC, groundOff, terraceOff, l5Way};
+}
+
+/* Perimeter (Short) from cable_algo_v2_380sites.xlsx, fitted 28 Oct 2026 on 380 jobs.
+   A cell-to-cell run is (a*X + b*Y)/3 + c*max(X, Y)/3. X is roof width, west to east. Y is depth, south to north.
+   Every run uses the Short coefficients. The way chosen on the map is not an input.
+   L' = m*L + c. V raw = terrace floors*3.5 + parapet 2. Terrace floors = the lowest plant floor.
+   V' = m*V raw + c + plant height 2.
+   Multi-plant: P is the terrace plant nearest the drop (tie: P1). Mumpty = a plant one level above the lowest.
+   L6 = sum over children of D(child, P) + 3.5 m if levels differ. L6' = m6*L6 + c6 only when L6 > 0 (m6=1, c6=0).
+   LA starts at F: farthest plant on the same level, or the mumpty plant, and goes straight to the drop.
+   DC = L6' + L1' + V' + L2' + 6. AC = L5'. Earthing = L6' + L1' + V' + L4' + L3' + 2*drift + 6.
+   LA = LA1 + V' + L4'. Conduit = L6' + (LA1+V'+L4'+drift) + (m1*L1 + mV*V raw + max(L2', L3', m4*L4) + drift) + L5'.
+   A meter outside the roof has no cell, so AC is the entered length and that length stands in for L5'. */
+const PERIM_SHORT_COEFF = {
+  "NW|NW":[0,0,1],"NW|N":[2,2,0],"NW|NE":[3,2,0],"NW|W":[2,2,0],"NW|C":[2,2,1],"NW|E":[4,3,0],"NW|SW":[2,3,0],"NW|S":[3,4,0],"NW|SE":[4,4,0],
+  "N|NW":[2,2,0],"N|N":[0,0,1],"N|NE":[2,2,0],"N|W":[3,3,0],"N|C":[2,2,0],"N|E":[3,3,0],"N|SW":[3,4,0],"N|S":[4,5,0],"N|SE":[3,4,0],
+  "NE|NW":[3,2,0],"NE|N":[2,2,0],"NE|NE":[0,0,1],"NE|W":[4,3,0],"NE|C":[2,2,1],"NE|E":[2,2,0],"NE|SW":[4,4,0],"NE|S":[3,4,0],"NE|SE":[2,3,0],
+  "W|NW":[2,2,0],"W|N":[3,3,0],"W|NE":[4,3,0],"W|W":[0,0,1],"W|C":[2,2,0],"W|E":[5,4,0],"W|SW":[2,2,0],"W|S":[3,3,0],"W|SE":[4,3,0],
+  "C|NW":[2,2,1],"C|N":[2,2,0],"C|NE":[2,2,1],"C|W":[2,2,0],"C|C":[0,0,1],"C|E":[2,2,0],"C|SW":[2,2,1],"C|S":[2,2,0],"C|SE":[2,2,1],
+  "E|NW":[4,3,0],"E|N":[3,3,0],"E|NE":[2,2,0],"E|W":[5,4,0],"E|C":[2,2,0],"E|E":[0,0,1],"E|SW":[4,3,0],"E|S":[3,3,0],"E|SE":[2,2,0],
+  "SW|NW":[2,3,0],"SW|N":[3,4,0],"SW|NE":[4,4,0],"SW|W":[2,2,0],"SW|C":[2,2,1],"SW|E":[4,3,0],"SW|SW":[0,0,1],"SW|S":[2,2,0],"SW|SE":[3,2,0],
+  "S|NW":[3,4,0],"S|N":[4,5,0],"S|NE":[3,4,0],"S|W":[3,3,0],"S|C":[2,2,0],"S|E":[3,3,0],"S|SW":[2,2,0],"S|S":[0,0,1],"S|SE":[2,2,0],
+  "SE|NW":[4,4,0],"SE|N":[3,4,0],"SE|NE":[2,3,0],"SE|W":[4,3,0],"SE|C":[2,2,1],"SE|E":[2,2,0],"SE|SW":[3,2,0],"SE|S":[2,2,0],"SE|SE":[0,0,1]
+};
+const PERIM = {
+  floorH:3.5, parapet:2, plantH:2, plantUse:6, mumptyH:3.5,
+  layer:{L1:{m:0.56,c:0}, L2:{m:0.41,c:6.7}, L3:{m:0.25,c:1.89}, L4:{m:0.56,c:14.25}, L5:{m:0.39,c:8.84}, L6:{m:1,c:0}},
+  V:{Straight:{m:1.15,c:0}, Complex:{m:1.76,c:1.33}}
+};
+function perimeterShortLengths(p){
+  const need=[];
+  if(!(p.X>0) || !(p.Y>0)) need.push('Roof outline');
+  const plants=(p.plants||[]).filter(pl=>pl && pl.cell);
+  if(!plants.length) need.push('Panels');
+  plants.forEach(pl=>{ if(floorsOf(pl.floor)==null) need.push((pl.tag||('P'+pl.n))+' floor'); });
+  if(!p.exit) need.push('Roof drop');
+  if(!p.inverter) need.push('Inverter');
+  if(!p.pit) need.push('Earth pit');
+  const floors = plants.length ? Math.min(...plants.map(pl=>floorsOf(pl.floor)).filter(n=>n!=null)) : null;
+  if(floors==null) need.push('Plant floor');
+  if(p.route!=='Straight' && p.route!=='Complex') need.push('Cable drop');
+  if(p.drift==null) need.push('Earth pit distance');
+  if(p.meterOutside && p.entered==null) need.push(p.meterPrompt || 'Off-roof cable length');
+  if(!p.meterOutside && !p.meter) need.push('Meter');
+  if(need.length) return {ready:false, need};
+  const dist=(a,b)=>{ const k=PERIM_SHORT_COEFF[a+'|'+b]; return (k[0]*p.X + k[1]*p.Y)/3 + k[2]*Math.max(p.X,p.Y)/3; };
+  const tagged=plants.map(pl=>{
+    const level=floorsOf(pl.floor);
+    return {n:pl.n, tag:pl.tag||('P'+pl.n), cell:pl.cell, floor:pl.floor, level, mumpty:level>floors};
+  });
+  const dEx=pl=>dist(pl.cell, p.exit);
+  const terrace=tagged.filter(pl=>!pl.mumpty);
+  const mumpty=tagged.filter(pl=>pl.mumpty);
+  const nearest=(list)=>[...list].sort((a,b)=> dEx(a)-dEx(b) || a.n-b.n)[0];
+  const farthest=(list)=>[...list].sort((a,b)=> dEx(b)-dEx(a) || a.n-b.n)[0];
+  const P = tagged.length===1 ? tagged[0] : (terrace.length ? nearest(terrace) : nearest(tagged));
+  const children=tagged.filter(pl=>pl.n!==P.n);
+  const L6raw=children.reduce((s,ch)=>s + dist(ch.cell, P.cell) + (ch.mumpty!==P.mumpty ? PERIM.mumptyH : 0), 0);
+  const F = tagged.length===1 ? P : (mumpty.length ? farthest(mumpty) : farthest(tagged));
+  const raw={L1:dist(P.cell,p.exit), L2:dist(p.exit,p.inverter), L3:dist(p.inverter,p.pit), L4:dist(p.exit,p.pit), L5:p.meterOutside?null:dist(p.inverter,p.meter), L6:L6raw};
+  const lay=PERIM.layer;
+  const cal={
+    L1:lay.L1.m*raw.L1+lay.L1.c, L2:lay.L2.m*raw.L2+lay.L2.c, L3:lay.L3.m*raw.L3+lay.L3.c, L4:lay.L4.m*raw.L4+lay.L4.c,
+    L5:p.meterOutside ? p.entered : lay.L5.m*raw.L5+lay.L5.c,
+    L6: raw.L6>0 ? lay.L6.m*raw.L6+lay.L6.c : 0
+  };
+  const Vraw=floors*PERIM.floorH+PERIM.parapet, vc=PERIM.V[p.route], Vp=vc.m*Vraw+vc.c+PERIM.plantH;
+  const LA1 = tagged.length===1 ? cal.L1 : lay.L1.m*dist(F.cell, p.exit)+lay.L1.c + (F.mumpty && !P.mumpty ? PERIM.mumptyH : 0);
+  const DC=cal.L6+cal.L1+Vp+cal.L2+PERIM.plantUse;
+  const AC=cal.L5;
+  const Earthing=cal.L6+cal.L1+Vp+cal.L4+cal.L3+2*p.drift+PERIM.plantUse;
+  const LA=LA1+Vp+cal.L4;
+  const Conduit=cal.L6+(LA1+Vp+cal.L4+p.drift)+(lay.L1.m*raw.L1+vc.m*Vraw+Math.max(cal.L2, cal.L3, lay.L4.m*raw.L4)+p.drift)+cal.L5;
+  const up=v=>Math.ceil(v-1e-6); // whole metres, rounded up; a hair under an integer stays on that integer
+  return {ready:true, need:[], X:p.X, Y:p.Y, raw, cal, Vraw, Vp, LA1, DC:up(DC), AC:up(AC), Earthing:up(Earthing), LA:up(LA), Conduit:up(Conduit),
+    acFrom:p.meterOutside?'Entered length':'Inverter to meter', drift:p.drift, floors, route:p.route,
+    parent:P.tag, laFrom:F.tag, mumpty:mumpty.length>0, plants:tagged.map(pl=>({tag:pl.tag, cell:pl.cell, floor:pl.floor, mumpty:pl.mumpty}))};
+}
+function perimeterShort(){
+  const g=frame();
+  const cellOf=kind=>{ const it=items.filter(i=>i.kind===kind).sort((a,b)=>a.n-b.n)[0]; return (it && !it.outside) ? it.cell : null; };
+  return perimeterShortLengths({
+    X:g?g.w:0, Y:g?g.h:0,
+    plants:plantItems().map(it=>({n:it.n, tag:'P'+it.n, cell:it.outside?null:it.cell, floor:it.floor})),
+    exit:(S.exit && g)?cellAt(S.exit):null, inverter:cellOf('inverter'), pit:cellOf('pit'), meter:cellOf('meter'),
+    meterOutside:meterOutside(), entered:meterRunLength(),
+    meterPrompt:inverterPosition()==='Terrace'?'Drop to meter distance':'Inverter to meter distance',
+    route:choiceValue('routeChoices'), drift:pitDrift()
+  });
+}
+function renderCableOutput(){
+  const box=$('cableOut'); if(!box) return;
+  box.hidden=!placementsDone();
+  if(box.hidden) return;
+  const o=perimeterShort();
+  const text=v=> (v==null || !isFinite(v)) ? '—' : Math.round(v)+' m';
+  $('outDC').textContent=o.ready?text(o.DC):'—';
+  $('outAC').textContent=o.ready?text(o.AC):'—';
+  $('outEarth').textContent=o.ready?text(o.Earthing):'—';
+  $('outLA').textContent=o.ready?text(o.LA):'—';
+  $('outConduit').textContent=o.ready?text(o.Conduit):'—';
+  const note=$('outNeed'), extra=$('outNote');
+  if(!o.ready){
+    note.hidden=false; note.textContent='Still needed: '+o.need.join(', ')+'.';
+    extra.hidden=true; extra.textContent='';
+  } else if(o.acFrom==='Entered length'){
+    note.hidden=true; note.textContent='';
+    extra.hidden=false; extra.textContent='The meter is outside the roof, so AC is the distance you entered.';
+  } else if(o.plants && o.plants.length>1){
+    note.hidden=true; note.textContent='';
+    extra.hidden=false;
+    extra.textContent = o.mumpty
+      ? `${o.parent} is the parent on the terrace. ${o.laFrom} is on the mumpty, so LA starts there.`
+      : `${o.parent} is the parent (nearest the drop). LA starts from ${o.laFrom}.`;
+  } else {
+    note.hidden=true; note.textContent='';
+    extra.hidden=true; extra.textContent='';
+  }
+}
+
+/* ---------- drawing the wires on the map: along the roof boundary, one layer at a time ---------- */
+// where each outer square meets the roof edge, in grid units (u west to east, v south to north), pulled in a little so the wire sits on the roof
+function edgeAnchor(cell, e){
+  return {NW:[e,1-e], N:[.5,1-e], NE:[1-e,1-e], E:[1-e,.5], SE:[1-e,e], S:[.5,e], SW:[e,e], W:[e,.5]}[cell];
+}
+function toUV(ll){ const g=frame(), p=g.project(ll); return [(p.x-g.bounds.minX)/g.w, (p.y-g.bounds.minY)/g.h]; }
+function fromUV(p){ return uvToLatLng(p[0], p[1]); }
+function onSide(p, a, b){                                   // nearest point to p on the edge piece a-b
+  const dx=b[0]-a[0], dy=b[1]-a[1], l2=dx*dx+dy*dy;
+  const t = l2>1e-12 ? Math.max(0, Math.min(1, ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l2)) : 0;
+  return [a[0]+t*dx, a[1]+t*dy];
+}
+function itemUV(kind){
+  if(kind==='exit') return S.exit ? toUV(S.exit) : null;
+  const it=items.filter(i=>i.kind===kind).sort((a,b)=>a.n-b.n)[0]; return it ? toUV(L.latLng(it.lat, it.lng)) : null;
+}
+// the wire for one way: item, straight to the roof edge, along the edge, off the edge to the other item
+function wirePath(path, A, B, e){
+  if(path.length===1) return [A, B];                        // same square: straight across
+  const ring=path.filter(c=>c!=='C');
+  if(ring.length<2) return [A, B];                           // an edge square straight into the centre
+  const an=ring.map(c=>edgeAnchor(c, e)), n=an.length, pts=[];
+  if(path[0]==='C') pts.push(A, an[0]); else pts.push(A, onSide(A, an[0], an[1]));
+  for(let i=1;i<n-1;i++) pts.push(an[i]);
+  if(path[path.length-1]==='C') pts.push(an[n-1], B); else pts.push(onSide(B, an[n-2], an[n-1]), B);
+  return pts;
+}
+function wireLatLngs(meta, o, e){
+  const A=itemUV(meta.at[0]), B=itemUV(meta.at[1]);
+  if(!A || !B) return [];
+  return wirePath(o.path, A, B, e).map(fromUV);
+}
+function clearRoutes(){ if(S.map) S.routeLayers.forEach(l=>S.map.removeLayer(l)); S.routeLayers=[]; }
+const f2 = v => (Math.round(v*100)/100).toFixed(2);
+function rankedWays(opts){
+  return [...opts].sort((x,y)=> (x.len-y.len) || (x.key==='cw'?-1:1));
+}
+function setImageryFade(on){
+  const map=$('map'); if(map) map.classList.toggle('routeOn', !!on);
+  const dim=!!on;
+  S.grid.forEach(l=>{
+    if(l.setStyle){
+      if(l._fullOpacity==null) l._fullOpacity=l.options.opacity;
+      l.setStyle({opacity: dim ? 0.18 : l._fullOpacity});
+    } else if(l.setOpacity) l.setOpacity(dim ? 0.18 : 1);
+  });
+  if(S.poly) S.poly.setStyle({opacity:dim ? 0.16 : 1, fillOpacity:dim ? 0.03 : 0.12});
+  S.vtx.forEach(m=>m.setOpacity(dim ? 0.16 : 1));
+}
+function drawOneWire(add, meta, o, solid, onPick){
+  const lls=wireLatLngs(meta, o, 0.02); if(lls.length<2) return;
+  add(L.polyline(lls, {color:'#ffffff', weight:solid?5:4, opacity:.95, lineJoin:'round', lineCap:'round', interactive:false}));
+  add(L.polyline(lls, solid ? {color:meta.color, weight:2.5, opacity:1, lineJoin:'round', lineCap:'round', interactive:false}
+                            : {color:meta.color, weight:2, opacity:1, dashArray:'6 5', lineJoin:'round', lineCap:'butt', interactive:false}));
+  if(onPick) add(L.polyline(lls, {color:meta.color, weight:16, opacity:0, interactive:true})).on('click', onPick);
+}
+function drawWires(w){
+  clearRoutes();
+  setImageryFade(!!(w && w.current));                     // dim the photo, grid, outline and corner dots while a route is being chosen
+  if(!S.map || !w) return;
+  const add = l => { l.addTo(S.map); S.routeLayers.push(l); return l; };
+  const stopMap = e => { L.DomEvent.stop(e); S.skipClick=true; setTimeout(()=>{S.skipClick=false;},0); };
+  if(w.current){
+    const meta=activeLayers().find(m=>m.k===w.current), lay=w.L[w.current];
+    const ranked=rankedWays(lay.opts);
+    ranked.slice().reverse().forEach(o=>{
+      const solid=ranked.indexOf(o)===0;
+      const pick = e => { stopMap(e); chooseWire(w.current, o.key); };
+      drawOneWire(add, meta, o, solid, pick);
+    });
+    return;
+  }
+  // L1–L4 stay hidden once chosen. L5 stays on the map when the meter is inside a square.
+  const lay=w.L.L5;
+  if(lay && lay.done && lay.path) drawOneWire(add, l5Meta(), lay, true, null);
+}
+function chooseWire(k, key){
+  const w=wiring(); if(!w || w.current!==k) return;
+  const lay=w.L[k], o=lay.opts.find(x=>x.key===key);
+  S.wire[k]={sig:lay.sig, key};
+  refreshSaveGate();
+  const next=wiring();
+  mapStatus(`${k} wired.`+(next && next.current ? ` Now ${next.current}.` : (meterOutside() ? ' All four layers are wired.' : ' All five layers are wired.')));
+}
+function undoWire(){
+  const w=wiring(); if(!w) return;
+  // step back past layers that only have one way, to the last real choice
+  const order=activeLayers().map(m=>m.k).filter(k=>w.L[k].done);
+  while(order.length){
+    const k=order.pop(); const single=w.L[k].opts.length<2;
+    delete S.wire[k];
+    if(!single) break;
+  }
+  refreshSaveGate();
+  const n=wiring(); mapStatus(n && n.current ? `Undone. Wire ${n.current} again.` : 'Undone.');
+}
+function clearWiring(){ S.wire={}; refreshSaveGate(); mapStatus('Wiring cleared. Start again with L1.'); }
+function renderWireBar(w){
+  const bar=$('wireBar'); if(!bar) return;
+  bar.hidden=!w;
+  if(!w) return;
+  $('wireSteps').innerHTML=activeLayers().map(m=>{ const l=w.L[m.k], st=l.done?'done':(m.k===w.current?'now':'');
+    return `<li class="${st}" style="--c:${m.color}"><i></i>${m.k} <small>${m.ui||m.from}</small></li>`; }).join('');
+  const picks=$('wayPicks');
+  if(w.current){
+    const m=activeLayers().find(x=>x.k===w.current), l=w.L[w.current];
+    $('wireMsg').textContent=`${m.k} · ${m.what}`;
+    const ranked=rankedWays(l.opts);
+    if(ranked.length>1){
+      picks.hidden=false;
+      picks.innerHTML=ranked.map((o,i)=>`<button type="button" class="wayPick" data-layer="${m.k}" data-key="${o.key}" style="--c:${m.color}" aria-label="route ${i+1}"><i class="mk${i?' dash':''}"></i><span class="cap">route ${i+1}</span></button>`).join('');
+    } else { picks.hidden=true; picks.innerHTML=''; }
+  } else {
+    const l5=w.L.L5;
+    $('wireMsg').textContent = l5 && l5.done ? 'All five layers are wired.' : 'All four layers are wired.';
+    picks.hidden=true; picks.innerHTML='';
+  }
+  const anyChoice=activeLayers().some(m=>w.L[m.k].done && w.L[m.k].opts.length>1);
+  $('wireUndo').disabled=!anyChoice;
+  $('wireClear').disabled=!anyChoice;
+}
+
+function renderCables(){
+  const w=placementsDone() ? wiring() : null;
+  drawWires(w); renderWireBar(w);
+  if(w && S.closed) setStep(w.current ? 4 : 5);
+}
+
+/* ---------- save: numbers plus a picture that does not depend on the live map ---------- */
+const TILE_SOURCES = [
+  {name:'Google satellite',   attribution:'Imagery © Google', maxZ:21, url:(x,y,z)=>`https://mt${(x+y)&3}.google.com/vt/lyrs=s&hl=en&x=${x}&y=${y}&z=${z}`},
+  {name:'Esri World Imagery', attribution:'Imagery © Esri',   maxZ:19, url:(x,y,z)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`}
+];
+const SHOT_W=1600, SHOT_H=900;
+const TAG = {exit:()=>'EXIT', panels:n=>'P'+n, inverter:()=>'INV', meter:()=>'MTR', pit:()=>'PIT'};
+const r2 = v => Math.round(v*100)/100;
+
+function markStale(){}
+function worldPx(ll, z){
+  const n=256*Math.pow(2,z), s=Math.sin(ll.lat*Math.PI/180);
+  return {x:(ll.lng+180)/360*n, y:(0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n};
+}
+function loadTile(url){
+  return new Promise((res,rej)=>{
+    const img=new Image(); img.crossOrigin='anonymous';
+    const t=setTimeout(()=>{ img.src=''; rej(new Error('timeout')); }, 12000);
+    img.onload=()=>{ clearTimeout(t); res(img); };
+    img.onerror=()=>{ clearTimeout(t); rej(new Error('tile')); };
+    img.src=url;
+  });
+}
+// the roof plus a margin, widened to 16:9 like the map on screen
+function shotBox(z){
+  const pts=[...S.pts]; if(S.exit) pts.push(S.exit);
+  const px=pts.map(p=>worldPx(p,z));
+  let x0=Math.min(...px.map(p=>p.x)), x1=Math.max(...px.map(p=>p.x)), y0=Math.min(...px.map(p=>p.y)), y1=Math.max(...px.map(p=>p.y));
+  const pad=Math.max(40, 0.3*Math.max(x1-x0, y1-y0));
+  x0-=pad; x1+=pad; y0-=pad; y1+=pad;
+  let w=x1-x0, h=y1-y0;
+  if(w/h < 16/9){ const nw=h*16/9; x0-=(nw-w)/2; w=nw; } else { const nh=w*9/16; y0-=(nh-h)/2; h=nh; }
+  return {x0, y0, w, h};
+}
+function pickZoom(maxZ){ for(let z=maxZ; z>=15; z--){ if(shotBox(z).w <= SHOT_W) return z; } return 15; }
+
+async function drawImagery(ctx, src){
+  const z=pickZoom(src.maxZ), box=shotBox(z), k=SHOT_W/box.w;
+  const tx0=Math.floor(box.x0/256), tx1=Math.floor((box.x0+box.w)/256), ty0=Math.floor(box.y0/256), ty1=Math.floor((box.y0+box.h)/256);
+  const jobs=[];
+  for(let y=ty0;y<=ty1;y++) for(let x=tx0;x<=tx1;x++) jobs.push(loadTile(src.url(x,y,z)).then(img=>({x,y,img})));
+  const tiles=await Promise.all(jobs);                     // any failed tile rejects, so we try the next source
+  ctx.imageSmoothingQuality='high';
+  tiles.forEach(t=>ctx.drawImage(t.img, (t.x*256-box.x0)*k, (t.y*256-box.y0)*k, 256*k+1, 256*k+1));
+  ctx.getImageData(0,0,1,1);                              // throws here if the imagery blocks reading it back
+  return {z, box, k};
+}
+
+function drawOverlays(ctx, z, box, k, info){
+  const P = ll => { const p=worldPx(ll,z); return {x:(p.x-box.x0)*k, y:(p.y-box.y0)*k}; };
+  const font = (wt,px) => `${wt} ${px}px Figtree, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+  const path = pts => { ctx.beginPath(); pts.forEach((ll,i)=>{ const q=P(ll); i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y); }); };
+  // roof outline
+  path(S.pts); ctx.closePath();
+  ctx.fillStyle='rgba(15,138,100,.14)'; ctx.fill();
+  ctx.lineJoin='round'; ctx.strokeStyle='#fff'; ctx.lineWidth=6; ctx.stroke();
+  ctx.strokeStyle='#0f8a64'; ctx.lineWidth=3; ctx.stroke();
+  // 3x3 grid
+  ctx.setLineDash([10,7]); ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.lineWidth=2;
+  path([uvToLatLng(0,0),uvToLatLng(1,0),uvToLatLng(1,1),uvToLatLng(0,1),uvToLatLng(0,0)]); ctx.stroke();
+  for(const t of [1/3,2/3]){ path([uvToLatLng(t,0),uvToLatLng(t,1)]); ctx.stroke(); path([uvToLatLng(0,t),uvToLatLng(1,t)]); ctx.stroke(); }
+  ctx.setLineDash([]);
+  ctx.font=font(700,15); ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(let r=0;r<3;r++) for(let c=0;c<3;c++){
+    const q=P(uvToLatLng((c+.5)/3,(r+.5)/3)), t=ROWS[r][c], w=ctx.measureText(t).width+10;
+    ctx.fillStyle='rgba(28,42,51,.7)'; roundRect(ctx, q.x-w/2, q.y-11, w, 22, 5); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.fillText(t, q.x, q.y+1);
+  }
+  // the wires, as chosen on the map
+  { const w=wiring(); if(w) activeLayers().forEach((meta,idx)=>{ const l=w.L[meta.k]; if(!l.done) return;
+      const pts=wireLatLngs(meta, l, 0.025+idx*0.03).map(P); if(!pts.length) return;
+      ctx.lineJoin='round'; ctx.lineCap='round';
+      if(pts.length<2){ ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, 14, 0, Math.PI*2); ctx.strokeStyle=CASING; ctx.lineWidth=10; ctx.stroke(); ctx.strokeStyle=meta.color; ctx.lineWidth=5; ctx.stroke(); return; }
+      ctx.beginPath(); pts.forEach((q,i)=> i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));
+      ctx.strokeStyle=CASING; ctx.lineWidth=13; ctx.globalAlpha=.85; ctx.stroke(); ctx.globalAlpha=1;
+      ctx.strokeStyle=meta.color; ctx.lineWidth=7; ctx.stroke(); }); }
+  // equipment, at the same spots as on the map
+  const pin = (ll, color, text, square) => {
+    const q=P(ll); ctx.font=font(700, text.length>3?13:15); const rad=21;
+    ctx.fillStyle=color; ctx.strokeStyle='#fff'; ctx.lineWidth=3;
+    if(square){ const w=Math.max(46, ctx.measureText(text).width+16); roundRect(ctx, q.x-w/2, q.y-17, w, 34, 7); }
+    else { ctx.beginPath(); ctx.arc(q.x, q.y, rad, 0, Math.PI*2); }
+    ctx.shadowColor='rgba(0,0,0,.45)'; ctx.shadowBlur=6; ctx.fill(); ctx.shadowBlur=0; ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.fillText(text, q.x, q.y+1);
+  };
+  items.forEach(it=>{
+    const m=itemMarkers[it.id];
+    const text = it.kind==='panels' && it.floor ? ('P'+it.n+' '+it.floor) : TAG[it.kind](it.n);
+    pin(m?m.getLatLng():L.latLng(it.lat, it.lng), KINDS[it.kind].color, text);
+  });
+  if(S.exit) pin(S.exit, KINDS.exit.color, 'EXIT', true);
+  // north arrow
+  ctx.fillStyle='rgba(28,42,51,.82)'; ctx.beginPath(); ctx.arc(46, 46, 26, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.moveTo(46,26); ctx.lineTo(55,44); ctx.lineTo(37,44); ctx.closePath(); ctx.fill();
+  ctx.font=font(700,15); ctx.fillText('N', 46, 57);
+  // scale bar
+  const mpp = 156543.03392*Math.cos(S.pts[0].lat*Math.PI/180)/Math.pow(2,z)/k;
+  const nice=[1,2,5,10,20,50].find(m=>m/mpp>=90) || 50, bar=nice/mpp;
+  ctx.fillStyle='rgba(28,42,51,.82)'; roundRect(ctx, 20, SHOT_H-128, bar+28, 40, 6); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.fillRect(34, SHOT_H-104, bar, 5); ctx.fillRect(34, SHOT_H-112, 3, 13); ctx.fillRect(34+bar-3, SHOT_H-112, 3, 13);
+  ctx.font=font(600,13); ctx.fillText(nice+' m', 34+bar/2, SHOT_H-117);
+  // caption band
+  ctx.fillStyle='rgba(28,42,51,.88)'; ctx.fillRect(0, SHOT_H-76, SHOT_W, 76);
+  ctx.textAlign='left'; ctx.fillStyle='#fff'; ctx.font=font(700,21);
+  ctx.fillText(info.title, 22, SHOT_H-51);
+  ctx.font=font(500,16); ctx.fillStyle='#c9d3da';
+  ctx.fillText(info.line2, 22, SHOT_H-24);
+  ctx.textAlign='right'; ctx.font=font(500,14);
+  ctx.fillText(info.credit, SHOT_W-22, SHOT_H-24);
+}
+function roundRect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+async function capturePicture(info){
+  for(const src of [...TILE_SOURCES, null]){
+    const cv=document.createElement('canvas'); cv.width=SHOT_W; cv.height=SHOT_H;
+    const ctx=cv.getContext('2d');
+    try{
+      let z, box, k;
+      if(src){ ({z, box, k} = await drawImagery(ctx, src)); }
+      else { z=pickZoom(21); box=shotBox(z); k=SHOT_W/box.w; ctx.fillStyle='#dfe5e9'; ctx.fillRect(0,0,SHOT_W,SHOT_H); }
+      drawOverlays(ctx, z, box, k, {...info, credit: src ? src.attribution : 'Satellite image could not be captured; outline and positions only'});
+      const nw=L.latLng(tileLat(box.y0,z), tileLng(box.x0,z)), se=L.latLng(tileLat(box.y0+box.h,z), tileLng(box.x0+box.w,z));
+      return {dataUrl: cv.toDataURL('image/jpeg', 0.9), imagery: src ? src.name : null, zoom: z,
+              bounds:{north:r6(nw.lat), west:r6(nw.lng), south:r6(se.lat), east:r6(se.lng)}};
+    }catch(e){ /* try the next imagery source */ }
+  }
+  return null;
+}
+const r6 = v => Math.round(v*1e6)/1e6;
+function outlineCenter(pts){
+  const lat = pts.reduce((s,p)=>s+p.lat,0)/pts.length;
+  const lng = pts.reduce((s,p)=>s+p.lng,0)/pts.length;
+  return {lat:r6(lat), lng:r6(lng)};
+}
+function tileLng(x,z){ return x/(256*Math.pow(2,z))*360-180; }
+function tileLat(y,z){ const n=Math.PI-2*Math.PI*y/(256*Math.pow(2,z)); return 180/Math.PI*Math.atan(0.5*(Math.exp(n)-Math.exp(-n))); }
+
+function buildResult(savedAt, shot, pictureName){
+  const g=frame();
+  const edges=S.pts.map((p,i)=>r2(L.latLng(p).distanceTo(S.pts[(i+1)%S.pts.length])));
+  const cells={};
+  if(S.exit) cells.EXIT=cellAt(S.exit);
+  items.forEach(it=>{ cells[TAG[it.kind](it.n)]=it.outside ? 'Outside' : it.cell; });
+  const missing=[];
+  if(!S.exit) missing.push('Roof exit');
+  if(!items.some(i=>i.kind==='panels')) missing.push('Panels');
+  ['inverter','meter','pit'].forEach(k=>{ if(!items.some(i=>i.kind===k)) missing.push(KINDS[k].name); });
+  return {
+    format:'solarsquare.cable-automation', version:1, savedAt:savedAt.toISOString(),
+    sheetName:'Cable Automation',
+    siteId: $('siteId').value.trim(),
+    floors: roofFloorLabel(),
+    inverterPosition: inverterPosition(),
+    answers: {
+      inverterPosition: inverterPosition(),
+      inverterAndMeter: meterOutside() ? 'Meter outside' : ((items.find(i=>i.kind==='inverter')||{}).cell===(meterItem()||{}).cell ? 'Same square' : 'Different squares'),
+      earthPitMetres: pitDrift()==null ? '' : pitDrift(),
+      cableRoute: choiceValue('routeChoices'),
+      meterOutside: meterOutside() ? 'Yes' : 'No',
+      inverterToMeterM: meterOutside() && inverterPosition()==='Ground' ? meterRunLength() : '',
+      exitToMeterM: meterOutside() && inverterPosition()==='Terrace' ? meterRunLength() : '',
+      commentsFromCx: ($('cxComment') && $('cxComment').value.trim()) || ''
+    },
+    location: {pin: S.pin ? {lat:r6(S.pin.lat), lng:r6(S.pin.lng)} : null, ...(S.source||{})},
+    roof: {
+      widthM: r2(g.w), depthM: r2(g.h),
+      note: 'Width and depth are the sides of the grid box, which is lined up with the building. Width runs west to east, depth runs south to north.',
+      areaM2: r2(g.area), perimeterM: r2(edges.reduce((a,b)=>a+b,0)),
+      gridTurnedDeg: r2(g.theta*180/Math.PI),
+      center: outlineCenter(S.pts),
+      corners: S.pts.map(p=>({lat:r6(p.lat), lng:r6(p.lng)})),
+      sideLengthsM: edges
+    },
+    cells,
+    exit: S.exit ? {lat:r6(S.exit.lat), lng:r6(S.exit.lng), side:cellAt(S.exit)} : null,
+    equipment: [...items].sort((a,b)=>ORDER.indexOf(a.kind)-ORDER.indexOf(b.kind)||a.n-b.n)
+                 .map(it=>({item:labelOf(it), tag:TAG[it.kind](it.n), cell:it.outside?'Outside':it.cell, square:it.outside?'Outside':CELL_NAME[it.cell], outside:!!it.outside, lat:r6(it.lat), lng:r6(it.lng), floor:it.kind==='panels'?(it.floor||''):undefined})),
+    missing,
+    cables: (()=>{ const c=cableCalc(); const o=perimeterShort(); if(!c.ready && !o.ready) return null; const r=v=>r2(v);
+      const lay=l=>({from:l.from, cells:[l.a,l.b], path:l.path, way:l.way, direction:l.dir||null, formula:l.f, lengthM:r(l.len)});
+      const totals=o.ready
+        ? {DC:r(o.DC), AC:r(o.AC), Earthing:r(o.Earthing), LA:r(o.LA), Conduit:r(o.Conduit), GC:r(o.Earthing)}
+        : {DC:r(c.DC), LA:r(c.LA), GC:r(c.GC), AC:c.AC==null?null:r(c.AC)};
+      const traced=c.ready ? {
+        xThirdM:c.sx, yThirdM:c.sy,
+        floors:c.floors, floorHeightM:CAB.floorH, verticalM:r(c.V), alpha:c.alpha, cableRoute:c.routeAns, verticalWithAlphaM:r(c.Va),
+        plantHeightM:r(c.ph), earthingDriftM:r(c.drift),
+        layers:{L1:lay(c.L.L1), L2:lay(c.L.L2), L3:lay(c.L.L3), L4:lay(c.L.L4), L5:(c.L.L5 && c.L.L5.done) ? lay(c.L.L5) : null, AC:lay(c.L.AC)},
+        inverterToMeterM:c.groundOff==null?null:r(c.groundOff),
+        exitToMeterM:c.terraceOff==null?null:r(c.terraceOff),
+        l5Way:c.l5Way||''
+      } : {};
+      return Object.assign({
+        method:o.ready ? 'Perimeter (Short)' : 'Cable Calculation sheet, 3x3 grid, each layer wired on the map',
+        totalsM:totals,
+        algo:o.ready ? {name:'Perimeter (Short)', fit:'cable_algo_v2_380sites.xlsx', xM:r(o.X), yM:r(o.Y),
+          floors:o.floors, route:o.route, driftM:r(o.drift), VrawM:r(o.Vraw), VpM:r(o.Vp), acFrom:o.acFrom,
+          parent:o.parent, laFrom:o.laFrom, mumpty:!!o.mumpty,
+          plants:(o.plants||[]).map(pl=>({tag:pl.tag, cell:pl.cell, floor:pl.floor, mumpty:!!pl.mumpty})),
+          rawM:{L1:r(o.raw.L1), L2:r(o.raw.L2), L3:r(o.raw.L3), L4:r(o.raw.L4), L5:o.raw.L5==null?null:r(o.raw.L5), L6:r(o.raw.L6)},
+          calibratedM:{L1:r(o.cal.L1), L2:r(o.cal.L2), L3:r(o.cal.L3), L4:r(o.cal.L4), L5:r(o.cal.L5), L6:r(o.cal.L6), V:r(o.Vp), LA1:r(o.LA1)}} : null
+      }, traced); })(),
+    picture: shot ? {file:pictureName, imagery:shot.imagery, zoom:shot.zoom, bounds:shot.bounds, widthPx:SHOT_W, heightPx:SHOT_H} : null
+  };
+}
+
+
+/* ---------- a plain zip writer (files stored as they are, no compression needed for json + jpg) ---------- */
+const CRC_TABLE = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(bytes){ let c=0xFFFFFFFF; for(let i=0;i<bytes.length;i++) c=CRC_TABLE[(c^bytes[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function makeZip(files, when){
+  const enc=new TextEncoder();
+  const dosTime=(when.getHours()<<11)|(when.getMinutes()<<5)|(when.getSeconds()>>1);
+  const dosDate=((when.getFullYear()-1980)<<9)|((when.getMonth()+1)<<5)|when.getDate();
+  const parts=[], central=[]; let offset=0;
+  files.forEach(f=>{
+    const name=enc.encode(f.name), data=f.data, crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true);
+    h.setUint16(10,dosTime,true); h.setUint16(12,dosDate,true); h.setUint32(14,crc,true);
+    h.setUint32(18,data.length,true); h.setUint32(22,data.length,true); h.setUint16(26,name.length,true); h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,0,true);
+    c.setUint16(12,dosTime,true); c.setUint16(14,dosDate,true); c.setUint32(16,crc,true);
+    c.setUint32(20,data.length,true); c.setUint32(24,data.length,true); c.setUint16(28,name.length,true);
+    c.setUint32(42,offset,true);
+    central.push(new Uint8Array(c.buffer), name);
+    offset += 30+name.length+data.length;
+  });
+  const cdSize=central.reduce((n,a)=>n+a.length,0);
+  const e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true);
+  e.setUint32(12,cdSize,true); e.setUint32(16,offset,true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], {type:'application/zip'});
+}
+function dataUrlBytes(url){ const b=atob(url.split(',')[1]); const a=new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return a; }
+
+function fileStem(d){
+  const id=($('siteId').value.trim()||'roof-layout').replace(/[^\w.-]+/g,'_');
+  const p=n=>String(n).padStart(2,'0');
+  return `${id}_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+function bytesToBase64(bytes){
+  let bin='';
+  const STEP=8192;
+  for(let i=0;i<bytes.length;i+=STEP){
+    const slice=bytes.subarray(i, Math.min(i+STEP, bytes.length));
+    const arr=new Array(slice.length);
+    for(let j=0;j<slice.length;j++) arr[j]=slice[j];
+    bin+=String.fromCharCode.apply(null, arr);
+  }
+  return btoa(bin);
+}
+async function download(name, blob){
+  if(window.RoofTrainer && typeof RoofTrainer.beginSave==='function'){
+    const bytes=new Uint8Array(await blob.arrayBuffer());
+    RoofTrainer.beginSave(name, bytes.length);
+    const STEP=24576;
+    for(let i=0;i<bytes.length;i+=STEP){
+      RoofTrainer.appendBase64(bytesToBase64(bytes.subarray(i, Math.min(i+STEP, bytes.length))));
+    }
+    const path=RoofTrainer.finishSave();
+    if(!path || String(path).indexOf('ERROR')===0){
+      throw new Error(path ? String(path).replace(/^ERROR:\s*/, '') : 'The file could not be written.');
+    }
+    return String(path);
+  }
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  return null;
+}
+function saveStatus(t, warn){ const el=$('saveStatus'); el.hidden=false; el.textContent=t; el.classList.toggle('warn',!!warn); }
+
+const DRIVE_URL = 'https://script.google.com/macros/s/AKfycbz6kw0j_XeyJduq8UTxheIcpNAboySVudEjJKl9zO5SMCujEwr5H2hmMY9zeqn40iUuPg/exec';
+const DRIVE_TOKEN = 'cable-auto-6b1d4e28';
+const DRIVE_QUEUE = 'cableAutoDriveQueue';
+
+function driveQueue(){
+  try { const q = JSON.parse(localStorage.getItem(DRIVE_QUEUE) || '[]'); return Array.isArray(q) ? q : []; }
+  catch(e){ return []; }
+}
+function driveQueueSave(items){
+  try { localStorage.setItem(DRIVE_QUEUE, JSON.stringify(items.slice(-8))); }
+  catch(e){ try { localStorage.setItem(DRIVE_QUEUE, JSON.stringify(items.slice(-2))); } catch(e2){} }
+}
+function parseDriveReply(text){
+  if(!text || String(text).indexOf('ERROR')===0){
+    throw new Error(text ? String(text).replace(/^ERROR:\s*/, '') : 'The upload did not finish.');
+  }
+  let data=null;
+  try { data=JSON.parse(text); }
+  catch(e){
+    if(/Sign in|ServiceLogin|accounts\.google/i.test(text)){
+      throw new Error('Drive asked for a SolarSquare sign-in. In Deploy, Manage deployments, set Who has access to Anyone, and deploy that same one again.');
+    }
+    throw new Error('Drive did not accept the file.');
+  }
+  if(!data || !data.ok) throw new Error((data && data.error) || 'Drive refused the file.');
+  return data;
+}
+function sheetRow(result){
+  const byTag = tag => (result.equipment || []).find(e => e.tag === tag) || {};
+  const p1 = byTag('P1'), p2 = byTag('P2'), p3 = byTag('P3');
+  const inv = byTag('INV'), mtr = byTag('MTR'), pit = byTag('PIT');
+  const ex = result.exit || {};
+  const blank = v => v == null ? '' : v;
+  return {
+    'Saved at': result.savedAt,
+    'Job name': result.siteId,
+    'Floors': result.floors || '',
+    'Inverter position': result.inverterPosition || (result.answers ? result.answers.inverterPosition : '') || '',
+    'Inverter and meter': result.answers ? result.answers.inverterAndMeter : '',
+    'Earth pit distance m': result.answers ? result.answers.earthPitMetres : '',
+    'Cable route': result.answers ? result.answers.cableRoute : '',
+    'Meter outside': result.answers ? result.answers.meterOutside : '',
+    'Inverter to meter m': result.answers && result.answers.inverterToMeterM !== '' && result.answers.inverterToMeterM != null ? result.answers.inverterToMeterM : '',
+    'Exit to meter m': result.answers && result.answers.exitToMeterM !== '' && result.answers.exitToMeterM != null ? result.answers.exitToMeterM : '',
+    'Roof lat': result.roof.center ? result.roof.center.lat : '',
+    'Roof lng': result.roof.center ? result.roof.center.lng : '',
+    'Width m': result.roof.widthM,
+    'Depth m': result.roof.depthM,
+    'Area m2': result.roof.areaM2,
+    'Exit cell': ex.side || '',
+    'Exit lat': blank(ex.lat),
+    'Exit lng': blank(ex.lng),
+    'Panels 1 cell': p1.cell || '',
+    'Panels 1 square': p1.square || '',
+    'Panels 1 lat': blank(p1.lat),
+    'Panels 1 lng': blank(p1.lng),
+    'Panels 1 floor': p1.floor || '',
+    'Panels 2 cell': p2.cell || '',
+    'Panels 2 square': p2.square || '',
+    'Panels 2 lat': blank(p2.lat),
+    'Panels 2 lng': blank(p2.lng),
+    'Panels 2 floor': p2.floor || '',
+    'Panels 3 cell': p3.cell || '',
+    'Panels 3 square': p3.square || '',
+    'Panels 3 lat': blank(p3.lat),
+    'Panels 3 lng': blank(p3.lng),
+    'Panels 3 floor': p3.floor || '',
+    'Inverter cell': inv.cell || '',
+    'Inverter square': inv.square || '',
+    'Inverter lat': blank(inv.lat),
+    'Inverter lng': blank(inv.lng),
+    'Meter cell': mtr.cell || '',
+    'Meter square': mtr.square || '',
+    'Meter lat': blank(mtr.lat),
+    'Meter lng': blank(mtr.lng),
+    'Earth pit cell': pit.cell || '',
+    'Earth pit square': pit.square || '',
+    'Earth pit lat': blank(pit.lat),
+    'Earth pit lng': blank(pit.lng),
+    'Alpha': result.cables ? result.cables.alpha : '',
+    'L1 P-Ex m': result.cables ? result.cables.layers.L1.lengthM : '',
+    'L2 Ex-Inv m': result.cables ? result.cables.layers.L2.lengthM : '',
+    'L3 Inv-GC m': result.cables ? result.cables.layers.L3.lengthM : '',
+    'L4 Ex-GC m': result.cables ? result.cables.layers.L4.lengthM : '',
+    'DC m': result.cables && result.cables.totalsM ? result.cables.totalsM.DC : '',
+    'LA m': result.cables && result.cables.totalsM ? result.cables.totalsM.LA : '',
+    'GC m': result.cables && result.cables.totalsM ? (result.cables.totalsM.Earthing != null ? result.cables.totalsM.Earthing : result.cables.totalsM.GC) : '',
+    'AC m': result.cables && result.cables.totalsM && result.cables.totalsM.AC != null ? result.cables.totalsM.AC : '',
+    'Earthing m': result.cables && result.cables.totalsM && result.cables.totalsM.Earthing != null ? result.cables.totalsM.Earthing : '',
+    'Conduit m': result.cables && result.cables.totalsM && result.cables.totalsM.Conduit != null ? result.cables.totalsM.Conduit : '',
+    'L1 way': result.cables ? result.cables.layers.L1.way : '',
+    'L2 way': result.cables ? result.cables.layers.L2.way : '',
+    'L3 way': result.cables ? result.cables.layers.L3.way : '',
+    'L4 way': result.cables ? result.cables.layers.L4.way : '',
+    'L5 way': result.cables ? (result.cables.l5Way || (result.cables.layers.L5 && result.cables.layers.L5.way) || '') : '',
+    'Comments from Cx': result.answers ? (result.answers.commentsFromCx || '') : ''
+  };
+}
+let uploadChain = Promise.resolve();
+function nativeUpload(start){
+  const run = () => new Promise(resolve => {
+    window.onDriveUpload = text => {
+      window.onDriveUpload = null;
+      try { resolve(parseDriveReply(text)); }
+      catch(err){ resolve({ ok:false, error: err && err.message ? err.message : 'The upload did not finish.' }); }
+    };
+    try { start(); }
+    catch(err){ window.onDriveUpload = null; resolve({ ok:false, error: err && err.message ? err.message : 'The upload did not finish.' }); }
+  });
+  const next = uploadChain.then(run, run);
+  uploadChain = next.then(()=>{}, ()=>{});
+  return next;
+}
+async function postZipToDrive(name, b64, useLast, row){
+  if(!DRIVE_URL) return { ok:false, error:'Drive is not connected yet.' };
+  const rowJson = row ? JSON.stringify(row) : '';
+  if(window.RoofTrainer && useLast && typeof RoofTrainer.uploadLastAsync==='function'){
+    return nativeUpload(() => RoofTrainer.uploadLastAsync(rowJson));
+  }
+  if(window.RoofTrainer && typeof RoofTrainer.uploadBase64Async==='function'){
+    return nativeUpload(() => RoofTrainer.uploadBase64Async(name, b64, rowJson));
+  }
+  const res = await fetch(DRIVE_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ token: DRIVE_TOKEN, name: name, data: b64, row: row || null })
+  });
+  return parseDriveReply(await res.text());
+}
+async function uploadZipToDrive(name, blob, row){
+  const b64 = bytesToBase64(new Uint8Array(await blob.arrayBuffer()));
+  const queued = driveQueue().filter(item => item.name !== name);
+  queued.push({ name: name, data: b64, row: row || null });
+  driveQueueSave(queued);
+  try {
+    const result = await postZipToDrive(name, b64, true, row);
+    driveQueueSave(driveQueue().filter(item => item.name !== name));
+    return result;
+  } catch(err) {
+    return { ok: false, error: err && err.message ? err.message : 'The upload did not finish.' };
+  }
+}
+function isSignInError(msg){
+  return /SolarSquare Google account|ServiceLogin|accounts\.google/i.test(msg || '');
+}
+function askDriveSignIn(){
+  if(window.RoofTrainer && typeof RoofTrainer.requestSignIn==='function') RoofTrainer.requestSignIn();
+}
+async function flushDriveQueue(){
+  const pending = driveQueue();
+  for (const item of pending) {
+    try {
+      await postZipToDrive(item.name, item.data, false, item.row);
+      driveQueueSave(driveQueue().filter(x => x.name !== item.name));
+    } catch(e) {
+      if(isSignInError(e && e.message)) askDriveSignIn();
+      break;
+    }
+  }
+}
+window.onDriveSignedIn = async function(){
+  findStatus('Signed in. Sending the saved job to Drive…');
+  await flushDriveQueue();
+  if(driveQueue().length===0) findStatus('Uploaded to Drive and the sheet. Ready for the next roof.');
+  else findStatus('Signed in, but Drive still did not take the file. It will try again next time.');
+};
+async function saveResults(){
+  const miss=missingBits();
+  $('siteId').classList.toggle('need', !$('siteId').value.trim());
+  $('inverterPos').classList.toggle('need', !inverterPosition());
+  if($('meterRunInput')) $('meterRunInput').classList.toggle('need', meterOutside() && meterRunLength()==null);
+  if($('pitDrift')) $('pitDrift').classList.toggle('need', pitDrift()==null);
+  if(miss.length){
+    refreshSaveGate();
+    saveStatus('Add these before saving: '+miss.join(', ')+'.', true);
+    const needFloor=plantItems().find(p=>!p.floor);
+    if(!$('siteId').value.trim()) $('siteId').focus();
+    else if(needFloor){ S.floorPickId=needFloor.id; renderItems(); }
+    else if(!inverterPosition()) $('inverterPos').focus();
+    else if(meterOutside() && meterRunLength()==null) $('meterRunInput').focus();
+    else if(pitDrift()==null) $('pitDrift').focus();
+    window.scrollTo({top:0, behavior:'smooth'});
+    return;
+  }
+  if(!frame()){ saveStatus('Trace and close the roof outline before saving.', true); return; }
+  const btn=$('saveBtn'); btn.classList.add('busy');
+  $('waitCover').hidden=false;
+  saveStatus('Taking the picture of the roof…');
+  const now=new Date(), g=frame();
+  const cellsText = [S.exit?`EXIT ${cellAt(S.exit)}`:null, ...items.map(it=>`${TAG[it.kind](it.n)} ${it.outside?'Outside':it.cell}`)].filter(Boolean).join(', ');
+  const info = {
+    title: $('siteId').value.trim() || 'Cable Automation',
+    line2: `${now.toLocaleString()}   ${cellsText || 'Nothing placed'}`
+  };
+  const shot = await capturePicture(info);
+  const stem = fileStem(now);
+  const result = buildResult(now, shot, shot ? stem+'.jpg' : null);
+  result.sheet = { name: 'Cable Automation', row: sheetRow(result) };
+  result.output = { folder: 'Cable Automation Output', sheet: 'Cable Automation Output' };
+  const files = [{name: stem+'.json', data: new TextEncoder().encode(JSON.stringify(result, null, 2))}];
+  if(shot) files.push({name: stem+'.jpg', data: dataUrlBytes(shot.dataUrl)});
+  const zip = makeZip(files, now);
+  let savedPath=null;
+  try{
+    savedPath=await download(stem+'.zip', zip);
+  }catch(err){
+    $('waitCover').hidden=true;
+    btn.classList.remove('busy');
+    saveStatus('Could not save the file on this phone. '+(err && err.message ? err.message : ''), true);
+    return;
+  }
+  saveStatus('Sending the zip to Drive…');
+  const uploaded = await uploadZipToDrive(stem+'.zip', zip, result.sheet.row);
+  $('waitCover').hidden=true;
+  btn.classList.remove('busy');
+  const job = result.siteId;
+  const center = result.roof && result.roof.center;
+  const where = center ? ` Roof location ${center.lat}, ${center.lng}.` : '';
+  const place = savedPath ? ` Saved on this phone: ${savedPath}.` : ' Saved on this phone, in Downloads, Cable Automation.';
+  let note = 'Saved '+job+'.'+where+place+' ';
+  if(uploaded && uploaded.ok && !uploaded.sheetError) note += 'The roof file is in the Cable Automation folder and sheet. The cable lengths are in the Cable Automation Output folder and sheet. ';
+  else if(uploaded && uploaded.ok) note += 'The roof file is in Drive. A sheet row could not be added. ';
+  else if(uploaded && /not connected/i.test(uploaded.error || '')) note += 'Drive is not connected yet. ';
+  else if(uploaded && isSignInError(uploaded.error)) note += 'Sign in with your SolarSquare Google account so it can reach Drive. ';
+  else note += 'It is on this phone and will go to Drive when there is a connection. ';
+  note += 'Ready for the next roof.';
+  startFresh(note);
+  if(uploaded && isSignInError(uploaded.error)) askDriveSignIn();
+}
+$('saveBtn').addEventListener('click', saveResults);
+$('siteId').addEventListener('input', ()=>{ $('siteId').classList.remove('need'); refreshSaveGate(); });
+$('inverterPos').addEventListener('change', ()=>{ $('inverterPos').classList.remove('need'); refreshMeterPrompt(); refreshSaveGate(); });
+$('meterRunInput').addEventListener('input', ()=>{ $('meterRunInput').classList.remove('need'); refreshSaveGate(); });
+$('pitDrift').addEventListener('input', ()=>{ $('pitDrift').classList.remove('need'); refreshSaveGate(); });
+document.querySelectorAll('.choice').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    btn.parentElement.querySelectorAll('.choice').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    refreshSaveGate();
+  });
+});
+
+$('gpsBtn').addEventListener('click', locateMe);
+$('goBtn').addEventListener('click', goCoords);
+$('coordInput').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); goCoords(); } });
+$('drawBtn').addEventListener('click', startDraw);
+$('undoBtn').addEventListener('click', undoPoint);
+$('finishBtn').addEventListener('click', finishRoof);
+$('clearBtn').addEventListener('click', ()=>clearRoof(false));
+$('wireUndo').addEventListener('click', undoWire);
+$('wireClear').addEventListener('click', clearWiring);
+$('wayPicks').addEventListener('click', e=>{
+  const btn=e.target.closest('.wayPick');
+  if(!btn) return;
+  chooseWire(btn.dataset.layer, btn.dataset.key);
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') disarm(); });
+renderStrip(); renderList(); refreshSaveGate();
+flushDriveQueue();
+</script>
+</body>
+</html>
