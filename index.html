@@ -1262,13 +1262,13 @@ function cableCalc(){
   return {ready:true, ...w, floors, V, alpha, routeAns, Va, ph, drift, DC, LA, GC, AC, groundOff, terraceOff, l5Way};
 }
 
-/* Perimeter (Short) from cable_algo_v2_380sites.xlsx, fitted 28 Oct 2026 on 380 jobs.
+/* Perimeter (Short) from cable_algo_v2_380sites.xlsx, 28 Nov fit on DS2.
    A cell-to-cell run is (a*X + b*Y)/3 + c*max(X, Y)/3. X is roof width, west to east. Y is depth, south to north.
    Every run uses the Short coefficients. The way chosen on the map is not an input.
    L' = m*L + c. V raw = terrace floors*3.5 + parapet 2. Terrace floors = the lowest plant floor.
    V' = m*V raw + c + plant height 2.
    Multi-plant: P is the terrace plant nearest the drop (tie: P1). Mumpty = a plant one level above the lowest.
-   L6 = sum over children of D(child, P) + 3.5 m if levels differ. L6' = m6*L6 + c6 only when L6 > 0 (m6=1, c6=0).
+   L6 = sum over children of D(child, P) + 3.5 m if levels differ. L6' = m6*L6 + c6 only when L6 > 0 (m6=0.28, c6=1.6).
    LA starts at F: farthest plant on the same level, or the mumpty plant, and goes straight to the drop.
    DC = L6' + L1' + V' + L2' + 6. AC = L5'. Earthing = L6' + L1' + V' + L4' + L3' + 2*drift + 6.
    LA = LA1 + V' + L4'. Conduit = L6' + (LA1+V'+L4'+drift) + (m1*L1 + mV*V raw + max(L2', L3', m4*L4) + drift) + L5'.
@@ -1286,8 +1286,8 @@ const PERIM_SHORT_COEFF = {
 };
 const PERIM = {
   floorH:3.5, parapet:2, plantH:2, plantUse:6, mumptyH:3.5,
-  layer:{L1:{m:0.56,c:0}, L2:{m:0.41,c:6.7}, L3:{m:0.25,c:1.89}, L4:{m:0.56,c:14.25}, L5:{m:0.39,c:8.84}, L6:{m:1,c:0}},
-  V:{Straight:{m:1.15,c:0}, Complex:{m:1.76,c:1.33}}
+  layer:{L1:{m:0.39,c:0.2}, L2:{m:0.22,c:5.5}, L3:{m:0.20,c:3.9}, L4:{m:0.22,c:14.1}, L5:{m:0.51,c:8.2}, L6:{m:0.28,c:1.6}},
+  V:{Straight:{m:1.33,c:2.7}, Complex:{m:1.52,c:5.4}}
 };
 function perimeterShortLengths(p){
   const need=[];
