@@ -349,18 +349,23 @@
 
   <section class="panel" id="saveStage" hidden>
     <h2>Save to the sheet</h2>
-    <p class="hint">Writes one row to the Cable output tab: roof placement plus DC, AC, Earthing, LA, and Conduit. No zip, JSON, or photo. Anyone on this page can save. No Google sign-in.</p>
+    <p class="hint">Saves a zip on this phone and to Drive (roof photo + JSON). One row goes to the Cable output tab. Anyone on this page can save. No Google sign-in.</p>
+    <div class="field">
+      <label for="cxComment">Comments from Cx <span class="opt">Optional</span></label>
+      <textarea id="cxComment" rows="3" maxlength="2000" placeholder="Anything the customer mentioned" aria-label="Comments from Cx, optional"></textarea>
+    </div>
     <div class="saveRow">
-      <button type="button" class="btn solid" id="saveBtn">Save to sheet</button>
+      <button type="button" class="btn solid" id="saveBtn">Save</button>
       <button type="button" class="btn" id="nextBtn">Next roof</button>
     </div>
     <p class="needList" id="saveNeed" hidden></p>
     <div class="status" id="saveStatus" hidden></div>
+    <img class="shot" id="shotPreview" alt="Saved picture of the roof with the grid and equipment" hidden>
   </section>
 </div>
 <div id="waitCover" class="waitCover" hidden>
   <div class="spinner" aria-hidden="true"></div>
-  <h2>Writing to the sheet</h2>
+  <h2>Saving this roof</h2>
   <p>Please wait. Do not close the page until this screen goes away.</p>
 </div>
 
@@ -703,11 +708,13 @@ function startFresh(note){
   $('inverterPos').classList.remove('need');
   if($('meterRunInput')){ $('meterRunInput').value=''; $('meterRunInput').classList.remove('need'); }
   if($('pitDrift')){ $('pitDrift').value='0'; $('pitDrift').classList.remove('need'); }
+  if($('cxComment')) $('cxComment').value='';
   document.querySelectorAll('.choice.on').forEach(b=>b.classList.remove('on'));
   $('questions').hidden=true;
   $('askMeterRun').hidden=true;
   document.querySelectorAll('.pin.ghost').forEach(el=>el.remove());
   document.body.classList.remove('dragging');
+  const shot=$('shotPreview'); if(shot){ shot.hidden=true; shot.removeAttribute('src'); }
   const saveMsg=$('saveStatus'); if(saveMsg){ saveMsg.hidden=true; saveMsg.textContent=''; }
   $('saveStage').hidden=true;
   if($('cableOut')) $('cableOut').hidden=true;
@@ -1867,7 +1874,7 @@ function compactRow(row){
 }
 function parseSheetReply(text){
   if(!text || String(text).indexOf('ERROR')===0){
-    throw new Error(text ? String(text).replace(/^ERROR:\s*/, '') : 'The sheet write did not finish.');
+    throw new Error(text ? String(text).replace(/^ERROR:\s*/, '') : 'The save did not finish.');
   }
   let data=null;
   try { data=JSON.parse(text); }
@@ -1875,17 +1882,18 @@ function parseSheetReply(text){
     if(/Sign in|ServiceLogin|accounts\.google/i.test(text)){
       throw new Error('This /exec asked for Google sign-in. Paste Code.gs in the personal Gmail Apps Script and deploy Execute as Me, Who has access Anyone.');
     }
-    throw new Error('The sheet did not accept the row.');
+    throw new Error('Drive did not accept the file.');
   }
-  if(!data || !data.ok) throw new Error((data && data.error) || 'The sheet refused the row.');
+  if(!data || !data.ok) throw new Error((data && data.error) || 'Drive refused the file.');
   return data;
 }
-async function postRowToSheet(row){
+async function uploadZipToDrive(name, blob, row){
+  const b64 = bytesToBase64(new Uint8Array(await blob.arrayBuffer()));
   const res = await fetch(SHEET_URL, {
     method: 'POST',
     redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ token: SHEET_TOKEN, row: compactRow(row) })
+    body: JSON.stringify({ token: SHEET_TOKEN, name: name, data: b64, row: compactRow(row) })
   });
   return parseSheetReply(await res.text());
 }
@@ -1910,23 +1918,51 @@ async function saveResults(){
   if(!frame()){ saveStatus('Trace and close the roof outline first.', true); return; }
   const btn=$('saveBtn'); btn.classList.add('busy');
   $('waitCover').hidden=false;
-  saveStatus('Writing the cable lengths to the sheet…');
-  const result = buildResult(new Date(), null, null);
+  saveStatus('Taking the picture of the roof…');
+  const now=new Date();
+  const cellsText = [S.exit?`EXIT ${cellAt(S.exit)}`:null, ...items.map(it=>`${TAG[it.kind](it.n)} ${it.outside?'Outside':it.cell}`)].filter(Boolean).join(', ');
+  const info = {
+    title: $('siteId').value.trim() || 'Cable Automation',
+    line2: `${now.toLocaleString()}   ${cellsText || 'Nothing placed'}`
+  };
+  const shot = await capturePicture(info);
+  const stem = fileStem(now);
+  const result = buildResult(now, shot, shot ? stem+'.jpg' : null);
+  const row = sheetRow(result);
+  const files = [{name: stem+'.json', data: new TextEncoder().encode(JSON.stringify(result, null, 2))}];
+  if(shot) files.push({name: stem+'.jpg', data: dataUrlBytes(shot.dataUrl)});
+  const zip = makeZip(files, now);
+  let savedPath=null;
+  try {
+    savedPath=await download(stem+'.zip', zip);
+  } catch(err){
+    $('waitCover').hidden=true;
+    btn.classList.remove('busy');
+    saveStatus('Could not save the file on this phone. '+(err && err.message ? err.message : ''), true);
+    return;
+  }
+  saveStatus('Sending the zip to Drive and the Cable output tab…');
   const job = result.siteId;
   const o = result.cables && result.cables.totalsM;
   const t = v => (v==null || !isFinite(v)) ? '—' : Math.round(v)+' m';
   const lengths = o
     ? `DC ${t(o.DC)}, AC ${t(o.AC)}, Earthing ${t(o.Earthing)}, LA ${t(o.LA)}, Conduit ${t(o.Conduit)}.`
-    : 'Cable lengths were not ready.';
+    : '';
   try {
-    await postRowToSheet(sheetRow(result));
+    const uploaded = await uploadZipToDrive(stem+'.zip', zip, row);
     $('waitCover').hidden=true;
     btn.classList.remove('busy');
-    startFresh('Saved '+job+' to Cable output. '+lengths+' Ready for the next roof.');
+    const place = savedPath ? ` Saved on this phone: ${savedPath}.` : ' Saved on this phone.';
+    let note = 'Saved '+job+'.'+place+' ';
+    if(uploaded && uploaded.ok && !uploaded.sheetError) note += 'The zip is in Drive. The row is on the Cable output tab. ';
+    else if(uploaded && uploaded.ok) note += 'The zip is in Drive. A sheet row could not be added. ';
+    else note += 'The zip is on this phone. Drive did not take it. ';
+    note += lengths+' Ready for the next roof.';
+    startFresh(note);
   } catch(err){
     $('waitCover').hidden=true;
     btn.classList.remove('busy');
-    saveStatus(err && err.message ? err.message : 'The sheet write did not finish.', true);
+    saveStatus(err && err.message ? err.message : 'Drive did not take the file. The zip is on this phone.', true);
   }
 }
 $('saveBtn').addEventListener('click', saveResults);
