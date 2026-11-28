@@ -349,8 +349,9 @@
 
   <section class="panel" id="saveStage" hidden>
     <h2>Save to the sheet</h2>
-    <p class="hint">Writes one row to the Cable output tab: roof placement plus DC, AC, Earthing, LA, and Conduit. No zip, JSON, or photo. Stay signed into Google. A tab opens and should say Saved to Cable output.</p>
+    <p class="hint">Writes one row to the Cable output tab. You are already signed into Google, so Save works on this phone. Anyone else must tap Connect Google, sign in, then Save to sheet. The tab should say Saved to Cable output.</p>
     <div class="saveRow">
+      <button type="button" class="btn" id="connectBtn">Connect Google</button>
       <button type="button" class="btn solid" id="saveBtn">Save to sheet</button>
       <button type="button" class="btn" id="nextBtn">Next roof</button>
     </div>
@@ -1865,12 +1866,16 @@ function compactRow(row){
   });
   return out;
 }
+function connectGoogle(){
+  const w = window.open(SHEET_URL, 'caSheet');
+  if(!w) throw new Error('Allow pop-ups so the Google tab can open.');
+}
 function postRowToSheet(row){
   const payload = JSON.stringify({ token: SHEET_TOKEN, row: compactRow(row) });
   const form = document.createElement('form');
   form.method = 'POST';
   form.action = SHEET_URL;
-  form.target = '_blank';
+  form.target = 'caSheet';
   form.acceptCharset = 'UTF-8';
   const input = document.createElement('input');
   input.type = 'hidden';
@@ -1878,6 +1883,8 @@ function postRowToSheet(row){
   input.value = payload;
   form.appendChild(input);
   document.body.appendChild(form);
+  const w = window.open('about:blank', 'caSheet');
+  if(!w) throw new Error('Allow pop-ups so the Google tab can open.');
   form.submit();
   form.remove();
 }
@@ -1903,12 +1910,20 @@ function saveResults(){
   const result = buildResult(new Date(), null, null);
   try {
     postRowToSheet(sheetRow(result));
-    saveStatus('A Google tab opened. Sign in if it asks. When it says Saved, the row is in the sheet. Then tap Next roof.');
+    saveStatus('A Google tab opened. If it asks you to sign in, sign in, then tap Save to sheet again. When it says Saved to Cable output, the row is in the sheet.');
   } catch(err){
     saveStatus(err && err.message ? err.message : 'The sheet tab could not open.', true);
   }
 }
 $('saveBtn').addEventListener('click', saveResults);
+$('connectBtn').addEventListener('click', ()=>{
+  try {
+    connectGoogle();
+    saveStatus('Sign in on the Google tab. When it says the sheet writer is on, come back and tap Save to sheet.');
+  } catch(err){
+    saveStatus(err && err.message ? err.message : 'The Google tab could not open.', true);
+  }
+});
 $('nextBtn').addEventListener('click', ()=>{
   const job=$('siteId').value.trim() || 'this roof';
   startFresh('Cleared '+job+'. Ready for the next roof.');
